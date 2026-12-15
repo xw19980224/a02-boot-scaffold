@@ -1,10 +1,12 @@
 package com.a02.boot.framework.mybatisplus.config;
 
 import com.a02.boot.framework.mybatisplus.handler.InjectionMetaObjectHandler;
+import com.a02.boot.framework.sa.provider.StpLogicProvider;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -54,10 +56,10 @@ public class MybatisPlusAutoConfiguration {
     }
 
     /**
-     * 元对象字段填充控制器
+     * 元对象字段填充控制器（透传容器中的 {@link StpLogicProvider} 以适配多账号体系）
      */
     @Bean
-    public MetaObjectHandler metaObjectHandler() {
-        return new InjectionMetaObjectHandler();
+    public MetaObjectHandler metaObjectHandler(ObjectProvider<StpLogicProvider> stpLogicProvider) {
+        return new InjectionMetaObjectHandler(stpLogicProvider.getIfAvailable());
     }
 }

@@ -3,9 +3,12 @@ package com.a02.boot.framework.sa.helper;
 import cn.dev33.satoken.stp.StpLogic;
 import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.a02.boot.framework.common.domain.LoginUser;
+import com.a02.boot.framework.sa.provider.StpLogicProvider;
 import com.a02.boot.framework.sa.utils.StpKit;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+
+import java.util.Objects;
 
 /**
  * Sa-Token 登录辅助类。
@@ -13,8 +16,8 @@ import lombok.NoArgsConstructor;
  * <p>登录时把 {@link LoginUser} 写入当前账号体系的 Session，业务代码可通过
  * {@link #getLoginUser()} 直接拿到用户上下文，避免到处重复 {@code getSession().get(...)}。
  *
- * <p>多账号体系（admin / user）请使用带 {@link StpLogic} 参数的重载方法，例如
- * {@code LoginHelper.login(StpKit.ADMIN, loginUser)}。
+ * <p>多账号体系（admin / user）请使用带 {@link StpLogic} 或 {@link StpLogicProvider} 参数的重载方法，
+ * 例如 {@code LoginHelper.login(StpKit.ADMIN, loginUser)}、{@code LoginHelper.logout(StpKit.ADMIN)}。
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class LoginHelper {
@@ -41,10 +44,11 @@ public class LoginHelper {
     /**
      * 使用指定账号体系登录。
      *
-     * @param stpLogic 账号体系，如 {@link StpKit#ADMIN}、{@link StpKit#USER}
+     * @param stpLogic  账号体系，如 {@link StpKit#ADMIN}、{@link StpKit#USER}
      * @param loginUser 登录用户
      */
     public static void login(StpLogic stpLogic, LoginUser loginUser) {
+        requireLoginArgs(stpLogic, loginUser);
         stpLogic.login(loginUser.getUserId());
         stpLogic.getSession().set(LOGIN_USER_KEY, loginUser);
     }
@@ -53,6 +57,7 @@ public class LoginHelper {
      * 使用指定账号体系登录，并附加登录参数。
      */
     public static void login(StpLogic stpLogic, LoginUser loginUser, SaLoginParameter loginParameter) {
+        requireLoginArgs(stpLogic, loginUser);
         stpLogic.login(loginUser.getUserId(), loginParameter);
         stpLogic.getSession().set(LOGIN_USER_KEY, loginUser);
     }
@@ -65,10 +70,20 @@ public class LoginHelper {
     }
 
     /**
-     * 获取指定账号体系的登录用户；未登录时返回 {@code null}。
+     * 按当前应用的 {@link StpLogicProvider} 获取登录用户；未登录或未配置时返回 {@code null}。
+     */
+    public static LoginUser getLoginUser(StpLogicProvider stpLogicProvider) {
+        if (stpLogicProvider == null) {
+            return null;
+        }
+        return getLoginUser(stpLogicProvider.getStpLogic());
+    }
+
+    /**
+     * 获取指定账号体系的登录用户；未登录或 {@code stpLogic} 为 {@code null} 时返回 {@code null}。
      */
     public static LoginUser getLoginUser(StpLogic stpLogic) {
-        if (!stpLogic.isLogin()) {
+        if (stpLogic == null || !stpLogic.isLogin()) {
             return null;
         }
         Object loginUser = stpLogic.getSession().get(LOGIN_USER_KEY);
@@ -83,10 +98,20 @@ public class LoginHelper {
     }
 
     /**
-     * 获取指定账号体系的登录 ID；未登录时返回 {@code null}。
+     * 按当前应用的 {@link StpLogicProvider} 获取登录 ID；未登录或未配置时返回 {@code null}。
+     */
+    public static Long getLoginId(StpLogicProvider stpLogicProvider) {
+        if (stpLogicProvider == null) {
+            return null;
+        }
+        return getLoginId(stpLogicProvider.getStpLogic());
+    }
+
+    /**
+     * 获取指定账号体系的登录 ID；未登录或 {@code stpLogic} 为 {@code null} 时返回 {@code null}。
      */
     public static Long getLoginId(StpLogic stpLogic) {
-        if (!stpLogic.isLogin()) {
+        if (stpLogic == null || !stpLogic.isLogin()) {
             return null;
         }
         Object loginId = stpLogic.getLoginId();
@@ -104,6 +129,30 @@ public class LoginHelper {
      * 注销默认账号体系。
      */
     public static void logout() {
-        StpKit.DEFAULT.logout();
+        logout(StpKit.DEFAULT);
+    }
+
+    /**
+     * 按当前应用的 {@link StpLogicProvider} 注销账号体系。
+     */
+    public static void logout(StpLogicProvider stpLogicProvider) {
+        Objects.requireNonNull(stpLogicProvider, "stpLogicProvider must not be null");
+        logout(stpLogicProvider.getStpLogic());
+    }
+
+    /**
+     * 注销指定账号体系。
+     *
+     * @param stpLogic 账号体系，如 {@link StpKit#ADMIN}、{@link StpKit#USER}
+     */
+    public static void logout(StpLogic stpLogic) {
+        Objects.requireNonNull(stpLogic, "stpLogic must not be null");
+        stpLogic.logout();
+    }
+
+    private static void requireLoginArgs(StpLogic stpLogic, LoginUser loginUser) {
+        Objects.requireNonNull(stpLogic, "stpLogic must not be null");
+        Objects.requireNonNull(loginUser, "loginUser must not be null");
+        Objects.requireNonNull(loginUser.getUserId(), "loginUser.userId must not be null");
     }
 }
