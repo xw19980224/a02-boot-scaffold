@@ -4,6 +4,7 @@ import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.lang.UUID;
 import com.a02.boot.framework.xxljob.core.domain.JobLog;
 import com.alibaba.fastjson2.JSONObject;
+import com.xxl.job.core.context.XxlJobContext;
 import com.xxl.job.core.context.XxlJobHelper;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
@@ -55,12 +56,21 @@ public class XxlJobLogAspect {
             // 执行目标方法
             Object result = joinPoint.proceed();
 
-            // 记录响应
-            jobLog.setFlag(true);
             jobLog.setEndTime(LocalDateTime.now());
             long costTime = Duration.between(jobLog.getStartTime(), jobLog.getEndTime()).toMillis();
 
-            String resultStr = JSONObject.toJSONString(result);
+            // handleFail / handleTimeout 会更新调度上下文，任务方法仍可正常返回。
+            XxlJobContext context = XxlJobContext.getXxlJobContext();
+            if (context != null && context.getHandleCode() != XxlJobContext.HANDLE_CODE_SUCCESS) {
+                jobLog.setFlag(false);
+                jobLog.setErrorMsg(context.getHandleMsg());
+                log.error("[XxlJobLog] 任务失败 | traceId: {} | 任务名称: {} | 耗时: {}ms | 结果码: {}",
+                        traceId, jobName, costTime, context.getHandleCode());
+                return result;
+            }
+
+            jobLog.setFlag(true);
+            String resultStr = formatResult(result, traceId, jobName);
             jobLog.setResult(resultStr);
 
             log.info("[XxlJobLog] 任务完成 | traceId: {} | 任务名称: {} | 耗时: {}ms | 执行结果: {}",
@@ -78,6 +88,17 @@ public class XxlJobLogAspect {
                     traceId, jobName, costTime, jobLog.getErrorMsg());
 
             throw e;
+        }
+    }
+
+    private String formatResult(Object result, String traceId, String jobName) {
+        try {
+            return JSONObject.toJSONString(result);
+        } catch (RuntimeException e) {
+            // 日志格式化失败不应让调度器重试已执行的业务。
+            log.warn("[XxlJobLog] 返回值序列化失败 | traceId: {} | 任务名称: {} | 异常类型: {}",
+                    traceId, jobName, e.getClass().getName());
+            return "[无法序列化]";
         }
     }
 }
