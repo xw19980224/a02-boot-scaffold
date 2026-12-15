@@ -83,6 +83,34 @@ Swagger：<http://localhost:8083/swagger-ui.html>
 mvn -B -ntp clean verify
 ```
 
+<a id="starter-map"></a>
+
+## 应用用了哪些 starter
+
+先看[应用与 starter 依赖表](docs/starter-map.md)。例如，`a02-demo` 直接声明 `web`，通过
+`web` 引入 `core`。给新应用选组件时，可以先对照“直接声明”列，再打开对应的应用 POM。
+`a02-event` 引入了 `kafka` 骨架，表中出现依赖并不代表相关功能已启用。
+
+在仓库根目录用 JDK 17 离线更新或检查，检查失败时返回非零退出码。
+
+```bash
+java -Dfile.encoding=UTF-8 tools/StarterMap.java
+java -Dfile.encoding=UTF-8 tools/StarterMap.java --check
+```
+
+工具沿根 POM 的 `modules` 逐层读取模块，统计 `a02-app` 下各应用显式声明的
+`com.a02.boot` 仓内依赖，只跟踪默认、`compile` 和 `runtime` 范围。
+同一 starter 优先归入直接声明。可选依赖仅对声明方计入。
+表格不解析属性占位符、父级继承、排除项或 profile。需要确认实际依赖时，以相应构建参数下的
+`mvn dependency:tree` 为准。
+
+离线回归测试覆盖间接依赖、可选项、循环、重复路径以及仅在测试和版本管理中声明的组件。
+
+```bash
+javac -encoding UTF-8 -d target/starter-map tools/StarterMap.java tools/StarterMapTest.java
+java -cp target/starter-map StarterMapTest
+```
+
 ## License
 
 [MIT](LICENSE) © 2026 a02-boot contributors
