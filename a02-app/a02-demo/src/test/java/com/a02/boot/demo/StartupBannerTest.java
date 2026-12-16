@@ -23,6 +23,15 @@ class StartupBannerTest {
     }
 
     @Test
+    void hidesAllLinksWhenHttpIsDisabled() {
+        environment.withProperty("spring.application.name", "a02-demo")
+                .withProperty("server.port", "-1")
+                .withProperty("local.server.port", "-1");
+        assertThat(banner()).contains("Application: a02-demo is running!")
+                .doesNotContain("Local:", "Network:", "Swagger UI:", "API Docs:", "://");
+    }
+
+    @Test
     void usesBothCustomPathsUnderServletContext() {
         environment.withProperty("server.servlet.context-path", "/catalog")
                 .withProperty("springdoc.api-docs.path", "/openapi.json")
