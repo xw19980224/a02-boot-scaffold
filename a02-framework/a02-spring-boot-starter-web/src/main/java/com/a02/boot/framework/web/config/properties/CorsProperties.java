@@ -1,6 +1,11 @@
 package com.a02.boot.framework.web.config.properties;
 
+import lombok.AccessLevel;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.util.List;
@@ -26,6 +31,36 @@ public class CorsProperties {
      * 允许的源模式（支持通配符）
      */
     private List<String> allowedOriginPatterns = List.of("*");
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private boolean allowedOriginsConfigured;
+
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private boolean allowedOriginPatternsConfigured;
+
+    public void setAllowedOrigins(List<String> allowedOrigins) {
+        this.allowedOrigins = allowedOrigins;
+        this.allowedOriginsConfigured = true;
+    }
+
+    public void setAllowedOriginPatterns(List<String> allowedOriginPatterns) {
+        this.allowedOriginPatterns = allowedOriginPatterns;
+        this.allowedOriginPatternsConfigured = true;
+    }
+
+    public boolean hasConfiguredAllowedOrigins() {
+        return allowedOriginsConfigured;
+    }
+
+    public boolean hasConfiguredAllowedOriginPatterns() {
+        return allowedOriginPatternsConfigured;
+    }
 
     /**
      * 允许的请求方法

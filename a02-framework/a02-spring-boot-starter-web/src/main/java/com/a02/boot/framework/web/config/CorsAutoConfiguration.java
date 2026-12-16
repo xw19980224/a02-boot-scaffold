@@ -9,6 +9,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * CORS 跨域自动配置
  */
@@ -22,12 +25,7 @@ public class CorsAutoConfiguration {
         CorsConfiguration config = new CorsConfiguration();
 
         // 设置允许的源
-        if (corsProperties.isAllowCredentials()) {
-            // 当允许携带凭证时，不能使用 "*"，需要使用 allowedOriginPatterns
-            config.setAllowedOriginPatterns(corsProperties.getAllowedOriginPatterns());
-        } else {
-            config.setAllowedOrigins(corsProperties.getAllowedOrigins());
-        }
+        applyAllowedOrigins(config, corsProperties);
 
         // 设置允许的方法
         config.setAllowedMethods(corsProperties.getAllowedMethods());
@@ -48,5 +46,49 @@ public class CorsAutoConfiguration {
         source.registerCorsConfiguration(corsProperties.getPathPattern(), config);
 
         return new CorsFilter(source);
+    }
+
+    private void applyAllowedOrigins(CorsConfiguration config, CorsProperties corsProperties) {
+        boolean hasConfiguredOrigins = corsProperties.hasConfiguredAllowedOrigins();
+        boolean hasConfiguredPatterns = corsProperties.hasConfiguredAllowedOriginPatterns();
+
+        if (!hasConfiguredOrigins && !hasConfiguredPatterns) {
+            if (corsProperties.isAllowCredentials()) {
+                // 当允许携带凭证时，不能使用 "*"，需要使用 allowedOriginPatterns
+                config.setAllowedOriginPatterns(corsProperties.getAllowedOriginPatterns());
+            } else {
+                config.setAllowedOrigins(corsProperties.getAllowedOrigins());
+            }
+            return;
+        }
+
+        List<String> patterns = hasConfiguredPatterns && corsProperties.getAllowedOriginPatterns() != null
+                ? new ArrayList<>(corsProperties.getAllowedOriginPatterns())
+                : new ArrayList<>();
+
+        if (hasConfiguredOrigins && corsProperties.getAllowedOrigins() != null) {
+            List<String> origins = corsProperties.getAllowedOrigins();
+            if (corsProperties.isAllowCredentials() && origins.contains(CorsConfiguration.ALL)) {
+                List<String> exactOrigins = new ArrayList<>();
+                for (String origin : origins) {
+                    if (CorsConfiguration.ALL.equals(origin)) {
+                        if (!patterns.contains(origin)) {
+                            patterns.add(origin);
+                        }
+                    } else {
+                        exactOrigins.add(origin);
+                    }
+                }
+                if (!exactOrigins.isEmpty()) {
+                    config.setAllowedOrigins(exactOrigins);
+                }
+            } else {
+                config.setAllowedOrigins(origins);
+            }
+        }
+
+        if (hasConfiguredPatterns || !patterns.isEmpty()) {
+            config.setAllowedOriginPatterns(patterns);
+        }
     }
 }
