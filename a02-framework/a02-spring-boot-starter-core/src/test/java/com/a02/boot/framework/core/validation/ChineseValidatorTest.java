@@ -23,7 +23,7 @@ public class ChineseValidatorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"张 A", "张3", "张，三", "张\n三", "张🙂", "あ", "々", "⼀", "𗀀", "\uD842", "\uDFB7"})
+    @ValueSource(strings = {"𠮷A", "张 A", "张3", "张，三", "张\n三", "张🙂", "あ", "々", "⼀", "𗀀", "\uD842", "\uDFB7"})
     void rejectsOtherScriptsSymbolsAndUnpairedSurrogates(String value) {
         assertFalse(validator.isValid(value, null));
     }
