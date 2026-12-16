@@ -34,7 +34,3 @@ logging:
   level:
     com.a02.boot: debug
   config: classpath:logback-spring.xml
-
-# sa-token 由 a02-spring-boot-starter-web 传递引入，示例服务不涉及鉴权，这里只关掉它的启动 Banner
-sa-token:
-  is-print: false

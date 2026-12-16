@@ -40,7 +40,7 @@
             <groupId>com.a02.boot</groupId>
             <artifactId>a02-spring-boot-starter-core</artifactId>
         </dependency>
-        <!-- 仅编译期依赖 Sa-Token 核心：@WebLog 在未接入鉴权的应用中降级为匿名操作人 -->
+        <!-- 默认传递 Sa-Token 核心。无需鉴权的应用可排除此依赖，@WebLog 仍会记录匿名操作。 -->
         <dependency>
             <groupId>cn.dev33</groupId>
             <artifactId>sa-token-core</artifactId>
