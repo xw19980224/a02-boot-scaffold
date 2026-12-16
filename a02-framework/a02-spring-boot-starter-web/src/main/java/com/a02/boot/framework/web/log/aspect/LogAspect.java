@@ -26,6 +26,7 @@ import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.util.ClassUtils;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -54,6 +55,10 @@ public class LogAspect {
      * 请求参数 / 响应体 / 异常信息写入日志的最大长度，超出部分截断并补省略号
      */
     private static final int MAX_CONTENT_LENGTH = 2000;
+
+    // 应用可以排除 sa-token-core，缺少 StpUtil 时直接按匿名操作记录。
+    private static final boolean SA_TOKEN_PRESENT =
+            ClassUtils.isPresent("cn.dev33.satoken.stp.StpUtil", LogAspect.class.getClassLoader());
 
     public static final Set<String> EXCLUDE_PROPERTIES = Set.of(
             "password", "oldPassword", "newPassword", "confirmPassword", "token", "secret"
@@ -96,7 +101,7 @@ public class LogAspect {
             apiLog.setHttpMethod(request != null ? request.getMethod() : "-");
 
             try {
-                if (StpUtil.isLogin()) {
+                if (SA_TOKEN_PRESENT && StpUtil.isLogin()) {
                     apiLog.setOperator(StpUtil.getLoginIdAsLong());
                 }
             } catch (Exception ignored) {
