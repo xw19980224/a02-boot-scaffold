@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInt
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 
 /**
  * MyBatis-Plus 自动配置类
@@ -56,6 +57,7 @@ public class MybatisPlusAutoConfiguration {
     /**
      * 元对象字段填充控制器
      */
+    @ConditionalOnMissingBean(MetaObjectHandler.class)
     @Bean
     public MetaObjectHandler metaObjectHandler() {
         return new InjectionMetaObjectHandler();
