@@ -404,14 +404,17 @@ public class RedisUtils {
     }
 
     /**
-     * 获得缓存Map的key列表
+     * 一次读取 Hash 的全部字段名，返回本地快照。筛选或清空结果不会修改 Redis。
+     * <p>
+     * 字段数很大时可通过 {@code getClient().getMap(key).keySet()} 分批遍历实时视图。
+     * 若需要删除字段，请显式调用 {@link #delCacheMapValue} 或 {@link #delMultiCacheMapValue}。
      *
      * @param key 缓存的键值
-     * @return key列表
+     * @return 字段名快照
      */
     public static <T> Set<String> getCacheMapKeySet(final String key) {
         RMap<String, T> rMap = CLIENT.getMap(key);
-        return rMap.keySet();
+        return rMap.readAllKeySet();
     }
 
     /**
