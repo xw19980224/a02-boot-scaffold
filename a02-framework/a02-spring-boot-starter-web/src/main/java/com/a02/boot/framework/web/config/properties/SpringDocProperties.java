@@ -118,8 +118,8 @@ public class SpringDocProperties {
         private String headerName = "Authorization";
 
         /**
-         * 认证方案名称
+         * OpenAPI 认证方案的组件键，只能包含英文字母、数字、点、下划线和连字符。
          */
-        private String schemeName = "Bearer Token";
+        private String schemeName = "BearerToken";
     }
 }

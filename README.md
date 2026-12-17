@@ -75,6 +75,11 @@ curl "http://localhost:8083/demo/hello?name=A02"
 
 Swagger：<http://localhost:8083/swagger-ui.html>
 
+OpenAPI 默认认证方案的组件键由 `Bearer Token` 改为 `BearerToken`，以符合
+[组件命名规则](https://spec.openapis.org/oas/v3.1.0.html#components-object)。
+若在 `@SecurityRequirement` 或客户端配置里写死了旧名称，请同步更新。
+显式配置的 `a02.web.springdoc.security.scheme-name` 仍按原值使用。请求头和令牌格式不变。
+
 `a02-admin` / `a02-portal` 需要 MySQL、Redis；敏感配置全部走环境变量，见各模块 `application*.yml`，不要提交真实密钥。
 
 构建校验：
