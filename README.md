@@ -101,6 +101,19 @@ class BatchRequest {
 `@NotEmpty` 要求列表非空，`@NotBlank` 要求每项非空白，`@Mobile` 检查每一项的格式。
 校验失败时，Jakarta Validation 的违规路径中包含对应的列表下标或 Map 键。
 
+## 避免误更新或删除整张表
+
+若动态 SQL 只在传入商品编号时拼接 `WHERE`，漏传编号可能导致全部商品被调价。
+使用 MyBatis-Plus starter 默认拦截器链时，可在应用配置中开启检查：
+
+```properties
+a02.mybatis-plus.block-attack.enabled=true
+```
+
+默认关闭。开启后，MyBatis-Plus 的 `BlockAttackInnerInterceptor` 会在执行前拒绝
+无条件的 `UPDATE` 和 `DELETE`。上线前请核对确实需要整表处理的任务，并测试项目所用的 SQL 方言。
+检查只作用于经过这条链的 Mapper，不覆盖直接 JDBC 操作，也不能判断筛选条件是否符合业务预期。
+
 ## License
 
 [MIT](LICENSE) © 2026 a02-boot contributors
