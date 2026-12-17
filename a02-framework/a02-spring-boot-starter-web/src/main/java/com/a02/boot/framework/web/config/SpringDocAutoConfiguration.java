@@ -44,16 +44,30 @@ public class SpringDocAutoConfiguration {
         if (properties.getSecurity().isEnabled()) {
             String schemeName = properties.getSecurity().getSchemeName();
             openAPI.components(new Components()
-                            .addSecuritySchemes(schemeName, new SecurityScheme()
-                                    .type(SecurityScheme.Type.HTTP)
-                                    .scheme("bearer")
-                                    .bearerFormat("JWT")
-                                    .name(properties.getSecurity().getHeaderName())
-                                    .in(SecurityScheme.In.HEADER)))
+                            .addSecuritySchemes(schemeName, buildSecurityScheme(properties.getSecurity())))
                     .addSecurityItem(new SecurityRequirement().addList(schemeName));
         }
 
         return openAPI;
+    }
+
+    /**
+     * 按认证头名称构建 OpenAPI 安全方案：
+     * 默认 Authorization 使用标准 HTTP Bearer，自定义请求头（如 satoken、X-Token）使用 apiKey(header)
+     */
+    private SecurityScheme buildSecurityScheme(SpringDocProperties.Security security) {
+        String rawHeaderName = security.getHeaderName();
+        String headerName = rawHeaderName == null ? "" : rawHeaderName.trim();
+        if (headerName.isEmpty() || "Authorization".equalsIgnoreCase(headerName)) {
+            return new SecurityScheme()
+                    .type(SecurityScheme.Type.HTTP)
+                    .scheme("bearer")
+                    .bearerFormat("JWT");
+        }
+        return new SecurityScheme()
+                .type(SecurityScheme.Type.APIKEY)
+                .name(headerName)
+                .in(SecurityScheme.In.HEADER);
     }
 
     /**
