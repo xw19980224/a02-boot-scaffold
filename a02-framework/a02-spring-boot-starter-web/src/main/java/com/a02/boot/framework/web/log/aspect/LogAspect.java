@@ -11,8 +11,12 @@ import com.a02.boot.framework.web.log.entity.ApiLog;
 import com.a02.boot.framework.web.log.event.WebLogEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.NullSerializer;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.Part;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.AfterThrowing;
@@ -23,16 +27,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.event.Level;
+import org.springframework.aop.ProxyMethodInvocation;
+import org.springframework.aop.interceptor.ExposeInvocationInterceptor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.InputStream;
+import java.io.Reader;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.BaseStream;
 
 import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_HEADER;
 
@@ -42,12 +53,13 @@ import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_H
 @Aspect
 @Component
 @Order(1)
-@RequiredArgsConstructor
 public class LogAspect {
 
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
 
+    private static final String REQUEST_SNAPSHOT = LogAspect.class.getName() + ".request";
     private final ObjectMapper objectMapper;
+    private final ObjectMapper requestMapper;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -61,9 +73,63 @@ public class LogAspect {
 
     private static final ThreadLocal<Long> START_TIME = new ThreadLocal<>();
 
+    /**
+     * 请求日志使用独立的映射器，避免在业务方法执行前读取一次性数据。
+     */
+    public LogAspect(ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
+        this.objectMapper = objectMapper;
+        this.eventPublisher = eventPublisher;
+        this.requestMapper = createRequestMapper(objectMapper);
+    }
+
+    private static ObjectMapper createRequestMapper(ObjectMapper mapper) {
+        try {
+            ObjectMapper copy = mapper.copy();
+            if (copy == mapper) {
+                return mapper;
+            }
+            return copy.registerModule(new SimpleModule()
+                    .addSerializer(BaseStream.class, NullSerializer.instance)
+                    .addSerializer(Iterator.class, NullSerializer.instance)
+                    .addSerializer(InputStream.class, NullSerializer.instance)
+                    .addSerializer(Reader.class, NullSerializer.instance)
+                    .addSerializer(MultipartFile.class, NullSerializer.instance)
+                    .addSerializer(Part.class, NullSerializer.instance)
+                    .addSerializer(ServletRequest.class, NullSerializer.instance)
+                    .addSerializer(ServletResponse.class, NullSerializer.instance));
+        } catch (RuntimeException ex) {
+            log.warn("无法复制请求日志映射器，沿用调用后记录参数的方式", ex);
+            return mapper;
+        }
+    }
+
     @Before("@annotation(webLog)")
     public void doBefore(JoinPoint joinPoint, WebLog webLog) {
         START_TIME.set(System.currentTimeMillis());
+        if (!webLog.isSaveRequestData() || requestMapper == objectMapper) {
+            return;
+        }
+        ProxyMethodInvocation invocation = currentInvocation();
+        if (invocation == null) {
+            return;
+        }
+        try {
+            // 只保留本次调用的日志文本，业务修改入参或嵌套调用不影响该值。
+            String snapshot = formatParams(joinPoint, webLog.excludeParamNames());
+            invocation.setUserAttribute(REQUEST_SNAPSHOT, snapshot);
+        } catch (RuntimeException ex) {
+            log.warn("请求参数快照失败，沿用调用后记录参数的方式", ex);
+        }
+    }
+
+    private static ProxyMethodInvocation currentInvocation() {
+        try {
+            return ExposeInvocationInterceptor.currentInvocation() instanceof ProxyMethodInvocation invocation
+                    ? invocation : null;
+        } catch (IllegalStateException ignored) {
+            // 非 Spring AOP 调用时仍允许直接使用通知方法。
+            return null;
+        }
     }
 
     @AfterReturning(pointcut = "@annotation(webLog)", returning = "jsonResult")
@@ -112,11 +178,14 @@ public class LogAspect {
             apiLog.setBusinessType(webLog.businessType().toString());
 
             if (webLog.isSaveRequestData()) {
-                apiLog.setRequest(formatParams(joinPoint, webLog.excludeParamNames()));
+                ProxyMethodInvocation invocation = currentInvocation();
+                Object snapshot = invocation == null ? null : invocation.getUserAttribute(REQUEST_SNAPSHOT);
+                apiLog.setRequest(snapshot instanceof String requestData
+                        ? requestData : formatParams(joinPoint, webLog.excludeParamNames()));
             }
 
             if (webLog.isSaveResponseData() && jsonResult != null) {
-                apiLog.setResponse(truncate(maskSensitiveJson(toJson(jsonResult)), MAX_CONTENT_LENGTH));
+                apiLog.setResponse(truncate(maskSensitiveJson(toJson(jsonResult, objectMapper)), MAX_CONTENT_LENGTH));
             }
 
             if (e != null) {
@@ -181,10 +250,10 @@ public class LogAspect {
             if (excludeSet.contains(paramName) || EXCLUDE_PROPERTIES.contains(paramName)) {
                 paramMap.put(paramName, "******");
             } else {
-                paramMap.put(paramName, maskSensitiveFields(args[i]));
+                paramMap.put(paramName, maskSensitiveFields(args[i], requestMapper));
             }
         }
-        return toJson(paramMap);
+        return toJson(paramMap, requestMapper);
     }
 
     /**
@@ -192,9 +261,9 @@ public class LogAspect {
      *
      * <p>失败时降级为 toString，避免日志切面因为某个参数无法序列化而丢掉整条日志记录。
      */
-    private String toJson(Object value) {
+    private String toJson(Object value, ObjectMapper mapper) {
         try {
-            return objectMapper.writeValueAsString(value);
+            return mapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
             log.warn("[WebLog] 序列化失败，降级为 toString: {}", e.getMessage());
             return String.valueOf(value);
@@ -232,7 +301,7 @@ public class LogAspect {
         return value == null || value.isBlank() ? "-" : value;
     }
 
-    private Object maskSensitiveFields(Object obj) {
+    private Object maskSensitiveFields(Object obj, ObjectMapper mapper) {
         if (obj == null) {
             return null;
         }
@@ -243,15 +312,15 @@ public class LogAspect {
                 if (isSensitiveKey(key)) {
                     result.put(key, "******");
                 } else {
-                    result.put(key, maskSensitiveFields(v));
+                    result.put(key, maskSensitiveFields(v, mapper));
                 }
             });
             return result;
         }
         try {
             @SuppressWarnings("unchecked")
-            Map<String, Object> map = objectMapper.convertValue(obj, Map.class);
-            return maskSensitiveFields(map);
+            Map<String, Object> map = mapper.convertValue(obj, Map.class);
+            return maskSensitiveFields(map, mapper);
         } catch (IllegalArgumentException ignored) {
             return obj;
         }
@@ -263,7 +332,7 @@ public class LogAspect {
         }
         try {
             Object parsed = objectMapper.readValue(json, Object.class);
-            Object masked = maskSensitiveFields(parsed);
+            Object masked = maskSensitiveFields(parsed, objectMapper);
             return objectMapper.writeValueAsString(masked);
         } catch (Exception ignored) {
             return json;
