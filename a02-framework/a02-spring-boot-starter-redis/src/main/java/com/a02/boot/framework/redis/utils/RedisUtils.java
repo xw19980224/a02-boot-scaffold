@@ -343,6 +343,19 @@ public class RedisUtils {
     }
 
     /**
+     * 通过 SISMEMBER 判断成员是否存在，避免为一次查询拉取整个 Set。
+     * <p>
+     * Redis 比较序列化后的字节，查询时应使用与写入时一致的类型和编码。
+     *
+     * @param key   缓存键
+     * @param value 待查询的成员
+     * @return 成员存在时返回 true，键或成员不存在时返回 false
+     */
+    public static boolean containsCacheSetValue(final String key, final Object value) {
+        return getClient().getSet(key).contains(value);
+    }
+
+    /**
      * 注册Set监听器
      * <p>
      * key 监听器需开启 `notify-keyspace-events` 等 redis 相关配置
