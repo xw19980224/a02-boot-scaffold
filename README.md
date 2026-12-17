@@ -83,6 +83,18 @@ Swagger：<http://localhost:8083/swagger-ui.html>
 mvn -B -ntp clean verify
 ```
 
+## 问候接口
+
+`GET /demo/hello` 默认返回 `data.message` 为 `Hello, A02`。传入 `?name=Worker` 时，`data` 示例如下。
+
+```json
+{"message":"Hello, Worker","time":"2026-03-14T17:11:30.123"}
+```
+
+`time` 是服务器本地时间，不含时区偏移。`/v3/api-docs` 和 `/v3/api-docs/default` 都使用 [`date-time-local`](https://spec.openapis.org/registry/format/date-time-local) 描述它。生成工具若将它映射为字符串，请按本地时间解析。
+
+HTTP 响应结构保持不变。直接调用 `DemoController.hello` 的 Java 代码需要将 `ApiResponse<Map<String, Object>>` 更新为 `ApiResponse<DemoController.HelloVO>`，改用 `getData().message()` 和 `getData().time()` 读取字段。
+
 ## 批量参数校验
 
 在请求 DTO 中，可把 core 提供的校验注解放到集合元素、Map 键或值上。例如：
