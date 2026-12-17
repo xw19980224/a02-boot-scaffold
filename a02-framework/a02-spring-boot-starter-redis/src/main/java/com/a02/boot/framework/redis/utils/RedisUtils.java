@@ -310,12 +310,37 @@ public class RedisUtils {
      *
      * @param key  缓存的键值
      * @param form 起始下标
-     * @param to   截止下标
+     * @param to   截止下标（包含该位置）
      * @return 缓存键值对应的数据
      */
     public static <T> List<T> getCacheListRange(final String key, int form, int to) {
         RList<T> rList = CLIENT.getList(key);
         return rList.range(form, to);
+    }
+
+    /**
+     * 按页读取缓存列表。页码从 1 开始，末页可不足一页，超出列表返回空列表。
+     * 每次只读一个闭区间，不查询总数。并发插入或删除可能使不同页的数据发生偏移。
+     *
+     * @throws IllegalArgumentException 页码或每页条数非正，或结束下标超出 int 范围
+     */
+    public static <T> List<T> getCacheListPage(String key, int pageNum, int pageSize) {
+        ListPageRange range = ListPageRange.of(pageNum, pageSize);
+        return getCacheListRange(key, range.from(), range.to());
+    }
+
+    // 独立计算 Redis 的闭区间，便于在没有 Spring 容器和 Redis 的情况下验证边界。
+    record ListPageRange(int from, int to) {
+        static ListPageRange of(int pageNum, int pageSize) {
+            if (pageNum <= 0 || pageSize <= 0) {
+                throw new IllegalArgumentException("pageNum and pageSize must be positive");
+            }
+            long end = (long) pageNum * pageSize - 1;
+            if (end > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("list end index exceeds Integer.MAX_VALUE");
+            }
+            return new ListPageRange((int) (end - pageSize + 1), (int) end);
+        }
     }
 
     /**
