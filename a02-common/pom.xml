@@ -16,10 +16,10 @@
     <url>http://maven.apache.org</url>
 
     <dependencies>
-        <!-- Spring Boot Web -->
+        <!-- 保留 Jackson 自动配置，不为非 Web 应用引入 MVC 和嵌入式 Servlet 容器 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
+            <artifactId>spring-boot-starter-json</artifactId>
         </dependency>
         <!-- Spring Boot Validation -->
         <dependency>
