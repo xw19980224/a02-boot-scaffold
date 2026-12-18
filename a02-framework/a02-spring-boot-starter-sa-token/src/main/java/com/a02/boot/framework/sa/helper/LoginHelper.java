@@ -7,6 +7,8 @@ import com.a02.boot.framework.sa.utils.StpKit;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 /**
  * Sa-Token 登录辅助类。
  *
@@ -83,19 +85,31 @@ public class LoginHelper {
     }
 
     /**
-     * 获取指定账号体系的登录 ID；未登录时返回 {@code null}。
+     * 获取指定账号体系的登录 ID；未登录或 ID 无法精确表示为 {@code long} 时返回 {@code null}。
+     *
+     * <p>数值 ID 必须是范围内的整数，不对小数、溢出值或非有限浮点值进行截断转换。
      */
     public static Long getLoginId(StpLogic stpLogic) {
         if (!stpLogic.isLogin()) {
             return null;
         }
         Object loginId = stpLogic.getLoginId();
-        if (loginId instanceof Number number) {
-            return number.longValue();
-        }
         try {
+            if (loginId instanceof Long id) {
+                return id;
+            }
+            if (loginId instanceof Integer || loginId instanceof Short || loginId instanceof Byte) {
+                return ((Number) loginId).longValue();
+            }
+            if (loginId instanceof Double || loginId instanceof Float) {
+                // 使用浮点值的实际数值，避免字符串舍入导致 long 边界值被误判。
+                return new BigDecimal(((Number) loginId).doubleValue()).longValueExact();
+            }
+            if (loginId instanceof Number number) {
+                return new BigDecimal(number.toString()).longValueExact();
+            }
             return Long.parseLong(String.valueOf(loginId));
-        } catch (NumberFormatException ex) {
+        } catch (NumberFormatException | ArithmeticException ex) {
             return null;
         }
     }
