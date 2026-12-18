@@ -5,11 +5,13 @@ import com.a02.boot.framework.common.enums.ResponseEnum;
 import com.a02.boot.framework.core.exception.BizException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -80,6 +82,14 @@ public class GlobalExceptionHandler {
     public ApiResponse<Void> handleIllegalArgumentException(IllegalArgumentException ex) {
         log.warn("非法参数异常: {}", ex.getMessage());
         return ApiResponse.failed(ResponseEnum.BAD_REQUEST.getCode(), ex.getMessage());
+    }
+
+    /**
+     * 保留内容协商失败的 406 和可用媒体类型，避免再次写出客户端不接受的响应体。
+     */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    public ResponseEntity<Void> handleNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).headers(ex.getHeaders()).build();
     }
 
     /**
