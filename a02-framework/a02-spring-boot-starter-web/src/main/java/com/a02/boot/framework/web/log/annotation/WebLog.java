@@ -6,7 +6,10 @@ import com.a02.boot.framework.web.log.enums.OperatorType;
 import java.lang.annotation.*;
 
 /**
- * 自定义操作日志记录注解
+ * 自定义操作日志记录注解。
+ *
+ * <p>记录请求和响应时，默认将 {@code byte[]} 记为字节数（如 {@code [bytes=1024]}），
+ * 避免将文件内容写入日志。
  */
 @Target({ElementType.PARAMETER, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
