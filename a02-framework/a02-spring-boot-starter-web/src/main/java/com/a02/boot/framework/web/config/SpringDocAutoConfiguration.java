@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.customizers.PropertyCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -27,6 +28,17 @@ import java.util.List;
 @EnableConfigurationProperties(SpringDocProperties.class)
 @ConditionalOnProperty(prefix = "a02.web.springdoc", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class SpringDocAutoConfiguration {
+
+    /**
+     * 按需为请求模型的标量属性补充校验允许值。
+     *
+     * @return 不覆盖显式枚举声明的属性定制器
+     */
+    @Bean
+    @ConditionalOnProperty(prefix = "a02.web.springdoc", name = "validation-enums", havingValue = "true")
+    public PropertyCustomizer validationEnumCustomizer() {
+        return new ValidationEnumCustomizer();
+    }
 
     @Bean
     public OpenAPI openAPI(SpringDocProperties properties) {
