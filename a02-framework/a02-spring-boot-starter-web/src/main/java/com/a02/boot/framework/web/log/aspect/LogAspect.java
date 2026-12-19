@@ -190,14 +190,14 @@ public class LogAspect {
     /**
      * 序列化为 JSON 字符串。
      *
-     * <p>失败时降级为 toString，避免日志切面因为某个参数无法序列化而丢掉整条日志记录。
+     * <p>失败时用固定的 JSON 字符串占位，避免 toString 再次访问出错的属性而丢掉整条日志。
      */
     private String toJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            log.warn("[WebLog] 序列化失败，降级为 toString: {}", e.getMessage());
-            return String.valueOf(value);
+            log.warn("[WebLog] 序列化失败，使用占位符: {}", e.getMessage());
+            return "\"[序列化失败]\"";
         }
     }
 
