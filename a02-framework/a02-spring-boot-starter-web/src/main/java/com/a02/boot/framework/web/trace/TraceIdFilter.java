@@ -20,8 +20,8 @@ import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_H
  * <p>过滤器从请求头 {@code X-Trace-Id} 读取 traceId：有值则复用，没有则生成一个 32 位 UUID。
  * 随后把 traceId 放入 MDC 的 {@code traceId} 键，并回写到响应头，方便客户端和日志使用同一个值排查问题。
  *
- * <p>日志 pattern 通过 {@code %X{traceId}} 输出该值。请求结束后在 {@code finally} 中清理 MDC，
- * 避免 Servlet 线程复用时把上一个请求的 traceId 带到下一个请求。
+ * <p>日志 pattern 通过 {@code %X{traceId}} 输出该值。退出过滤器时恢复外层的 traceId，
+ * 如果进入时没有该键，则移除本次请求写入的值。
  *
  * <p>注意：这里只覆盖同步请求链路；异步请求需要自行传递 traceId。
  *
@@ -37,12 +37,17 @@ public class TraceIdFilter extends OncePerRequestFilter {
             traceId = UUID.fastUUID().toString(true);
         }
 
+        String previousTraceId = MDC.get(TRACE_ID);
         MDC.put(TRACE_ID, traceId);
-        response.setHeader(TRACE_ID_HEADER, traceId);
         try {
+            response.setHeader(TRACE_ID_HEADER, traceId);
             filterChain.doFilter(request, response);
         } finally {
-            MDC.remove(TRACE_ID);
+            if (previousTraceId == null) {
+                MDC.remove(TRACE_ID);
+            } else {
+                MDC.put(TRACE_ID, previousTraceId);
+            }
         }
     }
 }
