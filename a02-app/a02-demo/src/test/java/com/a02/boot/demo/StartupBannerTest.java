@@ -5,6 +5,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.a02.boot.framework.web.config.WebBannerAutoConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -20,6 +22,47 @@ class StartupBannerTest {
     void showsDefaultLinksWithActualPort() {
         assertThat(banner()).contains("http://localhost:18083/swagger-ui.html",
                 "http://localhost:18083/v3/api-docs");
+    }
+
+    @Test
+    void loopbackBindingOnlyShowsLocalLinksOnThatAddress() {
+        environment.withProperty("server.address", "127.0.0.2")
+                .withProperty("server.servlet.context-path", "/catalog");
+        assertThat(banner()).contains("Local:", "http://127.0.0.2:18083/catalog/swagger-ui.html",
+                        "http://127.0.0.2:18083/catalog/v3/api-docs")
+                .doesNotContain("Network:", "localhost");
+    }
+
+    @Test
+    void specificInterfaceUsesItsOwnAddressForAllLinks() {
+        environment.withProperty("server.address", "192.0.2.15")
+                .withProperty("server.ssl.enabled", "true");
+        assertThat(banner()).contains("Network:", "https://192.0.2.15:18083/swagger-ui.html",
+                        "https://192.0.2.15:18083/v3/api-docs")
+                .doesNotContain("Local:", "localhost");
+    }
+
+    @Test
+    void keepsTheConfiguredHostNameForHttps() {
+        environment.withProperty("server.address", "localhost")
+                .withProperty("server.ssl.enabled", "true");
+        assertThat(banner()).contains("https://localhost:18083/v3/api-docs")
+                .doesNotContain("Network:");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"::1", "[::1]"})
+    void ipv6LoopbackUsesOnePairOfBrackets(String address) {
+        environment.withProperty("server.address", address);
+        assertThat(banner()).contains("http://[::1]:18083/v3/api-docs")
+                .doesNotContain("Network:", "localhost");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0.0.0.0", "::"})
+    void wildcardBindingKeepsTheDefaultLocalLinks(String address) {
+        environment.withProperty("server.address", address);
+        assertThat(banner()).contains("Local:", "http://localhost:18083/v3/api-docs");
     }
 
     @Test

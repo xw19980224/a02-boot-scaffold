@@ -73,30 +73,38 @@ public class WebBannerAutoConfiguration {
                     contextPath = "";
                 }
                 // 只配置 SSL bundle 时也沿用 Spring Boot 的默认启用规则。
-                Ssl ssl = Binder.get(environment).bind("server.ssl", Ssl.class).orElse(null);
+                Binder binder = Binder.get(environment);
+                Ssl ssl = binder.bind("server.ssl", Ssl.class).orElse(null);
                 String scheme = Ssl.isEnabled(ssl) ? "https" : "http";
                 String appName = environment.getProperty("spring.application.name", "application");
-                String localUrl = scheme + "://localhost:" + resolvePort() + contextPath;
+                // 仅绑定指定地址时，localhost 和系统默认网卡不一定能访问该服务。
+                String configured = binder.bind("server.address", String.class).orElse("").trim();
+                InetAddress address = configured.isEmpty() ? null : InetAddress.getByName(configured);
+                boolean specific = address != null && !address.isAnyLocalAddress();
+                String host = specific ? urlHost(configured) : "localhost";
+                String baseUrl = scheme + "://" + host + ":" + resolvePort() + contextPath;
+                boolean networkOnly = specific && !address.isLoopbackAddress();
 
                 StringBuilder banner = new StringBuilder()
                         .append(System.lineSeparator())
                         .append("----------------------------------------------------------").append(System.lineSeparator())
                         .append("  Application: ").append(appName).append(" is running!").append(System.lineSeparator())
                         .append("----------------------------------------------------------").append(System.lineSeparator())
-                        .append("  Local:       ").append(localUrl).append(System.lineSeparator());
+                        .append(networkOnly ? "  Network:     " : "  Local:       ")
+                        .append(baseUrl).append(System.lineSeparator());
 
-                String networkUrl = buildNetworkUrl(scheme, contextPath);
+                String networkUrl = specific ? null : buildNetworkUrl(scheme, contextPath);
                 if (networkUrl != null) {
                     banner.append("  Network:     ").append(networkUrl).append(System.lineSeparator());
                 }
 
                 if (isSpringDocEnabled()) {
                     if (environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, Boolean.TRUE)) {
-                        banner.append("  Swagger UI:  ").append(localUrl)
+                        banner.append("  Swagger UI:  ").append(baseUrl)
                                 .append(environment.getProperty("springdoc.swagger-ui.path", "/swagger-ui.html"))
                                 .append(System.lineSeparator());
                     }
-                    banner.append("  API Docs:    ").append(localUrl)
+                    banner.append("  API Docs:    ").append(baseUrl)
                             .append(environment.getProperty("springdoc.api-docs.path", "/v3/api-docs"))
                             .append(System.lineSeparator());
                 }
@@ -107,6 +115,11 @@ public class WebBannerAutoConfiguration {
             } catch (Exception e) {
                 log.warn("Failed to print startup banner", e);
             }
+        }
+
+        private static String urlHost(String host) {
+            // 保留配置的主机名（例如 HTTPS 证书中的域名），只为裸 IPv6 地址补方括号。
+            return host.indexOf(':') >= 0 && !host.startsWith("[") ? "[" + host + "]" : host;
         }
 
         /**
