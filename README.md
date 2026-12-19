@@ -101,6 +101,21 @@ class BatchRequest {
 `@NotEmpty` 要求列表非空，`@NotBlank` 要求每项非空白，`@Mobile` 检查每一项的格式。
 校验失败时，Jakarta Validation 的违规路径中包含对应的列表下标或 Map 键。
 
+可运行示例 `POST /demo/mobiles/check` 只预检格式，不保存数据。启动 a02-demo 后执行
+
+```bash
+curl -s http://localhost:8083/demo/mobiles/check \
+  -H 'Content-Type: application/json' \
+  -d '{"mobiles":["13800138000",null," ","123"]}'
+```
+
+响应的业务码为 `400`，`data.invalidIndexes` 是 `[1,2,3]`。下标从 0 开始，按数值升序排列。
+空白项即使触发两条规则也只出现一次。整批有效时业务码为 `200`，下标列表为空。
+列表缺失、为空或超过 100 项时，返回业务码 `400` 和空的 `data`。
+
+示例用 `Validator.validate` 读取每条违规路径的下标，便于表格一次标出所有错误。
+普通 `@Valid` 接口仍由全局处理器返回一条提示。
+
 ## License
 
 [MIT](LICENSE) © 2026 a02-boot contributors
