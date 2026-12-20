@@ -15,6 +15,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 分页VO
@@ -57,7 +58,7 @@ public class PageQuery implements Serializable {
      */
     private String orderField;
     /**
-     * 排序方式
+     * 排序方式，支持 asc、desc、ascending 和 descending，不区分大小写
      */
     private String orderBy;
 
@@ -102,7 +103,7 @@ public class PageQuery implements Serializable {
                 throw new BizException("排序参数有误");
             }
             String direction = orderArr[orderArr.length == 1 ? 0 : i].trim();
-            list.add(switch (direction) {
+            list.add(switch (direction.toLowerCase(Locale.ROOT)) {
                 case ASC, "ascending" -> OrderItem.asc(column);
                 case DESC, "descending" -> OrderItem.desc(column);
                 default -> throw new BizException("排序参数有误");
