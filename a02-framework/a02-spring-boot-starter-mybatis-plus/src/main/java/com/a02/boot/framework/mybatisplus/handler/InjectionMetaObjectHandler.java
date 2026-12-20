@@ -30,12 +30,14 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
             if (metaObject == null || !(metaObject.getOriginalObject() instanceof BaseEntity entity)) {
                 return;
             }
-            LocalDateTime now = LocalDateTime.now();
             if (entity.getCreateTime() == null) {
-                entity.setCreateTime(now);
+                entity.setCreateTime(LocalDateTime.now());
             }
             if (entity.getUpdateTime() == null) {
                 entity.setUpdateTime(entity.getCreateTime());
+            }
+            if (entity.getCreateBy() != null && entity.getUpdateBy() != null) {
+                return;
             }
             String operator = currentOperator();
             if (entity.getCreateBy() == null) {
