@@ -212,6 +212,21 @@ public class RedisUtils {
     }
 
     /**
+     * 读取缓存对象并从本次读取起重新设置有效期。使用 GETEX，需要 Redis 6.2 及以上版本。
+     *
+     * @param key      缓存键值
+     * @param duration 新的有效期，至少 1 毫秒
+     * @return 缓存对象，键不存在时返回 null
+     */
+    public static <T> T getCacheObjectAndExpire(final String key, final Duration duration) {
+        if (duration == null || duration.toMillis() < 1) {
+            throw new IllegalArgumentException("有效期至少为 1 毫秒");
+        }
+        RBucket<T> bucket = CLIENT.getBucket(key);
+        return bucket.getAndExpire(duration);
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值
