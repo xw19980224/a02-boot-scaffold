@@ -33,6 +33,23 @@ class StartupBannerTest {
     }
 
     @Test
+    void separatesRelativeDocPathsFromPort() {
+        environment.withProperty("springdoc.swagger-ui.path", "reference")
+                .withProperty("springdoc.api-docs.path", "openapi.json");
+        assertThat(banner()).contains("http://localhost:18083/reference",
+                "http://localhost:18083/openapi.json");
+    }
+
+    @Test
+    void separatesRelativeDocPathsFromContextAndPreservesNestedPaths() {
+        environment.withProperty("server.servlet.context-path", "/catalog")
+                .withProperty("springdoc.swagger-ui.path", "reference")
+                .withProperty("springdoc.api-docs.path", "docs/openapi.json");
+        assertThat(banner()).contains("http://localhost:18083/catalog/reference",
+                "http://localhost:18083/catalog/docs/openapi.json");
+    }
+
+    @Test
     void disablingUiKeepsTheJsonLink() {
         environment.withProperty("springdoc.swagger-ui.enabled", "false");
         assertThat(banner()).contains("http://localhost:18083/v3/api-docs")
