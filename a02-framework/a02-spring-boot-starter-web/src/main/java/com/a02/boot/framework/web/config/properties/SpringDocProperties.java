@@ -19,6 +19,11 @@ public class SpringDocProperties {
     private boolean enabled = true;
 
     /**
+     * 是否将默认校验组的 @InEnum 和 @Flag 取值写入 OpenAPI 枚举。
+     */
+    private boolean validationEnums;
+
+    /**
      * API 文档标题
      */
     private String title = "API 文档";

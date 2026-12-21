@@ -101,6 +101,16 @@ class BatchRequest {
 `@NotEmpty` 要求列表非空，`@NotBlank` 要求每项非空白，`@Mobile` 检查每一项的格式。
 校验失败时，Jakarta Validation 的违规路径中包含对应的列表下标或 Map 键。
 
+## 在 OpenAPI 中显示校验允许值
+
+需要前端从接口文档读取可选项时，设置 `a02.web.springdoc.validation-enums=true`（默认关闭）。
+例如，请求 DTO 中的 `@InEnum(StatusEnum.class) Integer status` 会生成数字枚举 `[0, 1]`，
+`@Flag({"1", "2"}) Integer priority` 会生成 `[1, 2]`，无需再写一份 `@Schema(allowableValues = ...)`。
+
+仅推导默认校验组下的简单属性。`@InEnum` 按字段类型匹配 Integer、Long 或 String 编码，
+`@Flag` 仅支持 Integer。两者同时出现时取交集，交集为空或已有显式枚举时保留原文档。
+同一模型用于不同校验组或读写场景时，请确认这些取值对所有使用处都适用。
+
 ## License
 
 [MIT](LICENSE) © 2026 a02-boot contributors
