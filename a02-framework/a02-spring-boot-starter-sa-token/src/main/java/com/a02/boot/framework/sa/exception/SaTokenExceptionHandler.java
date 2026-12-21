@@ -6,7 +6,6 @@ import cn.dev33.satoken.exception.NotRoleException;
 import com.a02.boot.framework.common.domain.ApiResponse;
 import com.a02.boot.framework.common.enums.ResponseEnum;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  * SaToken异常处理类
  */
 @Slf4j
-@Order(0)
 @RestControllerAdvice
 public class SaTokenExceptionHandler {
 
@@ -24,8 +22,7 @@ public class SaTokenExceptionHandler {
     @ExceptionHandler(NotLoginException.class)
     public ApiResponse<Void> handleNotLoginException(NotLoginException e) {
         log.error("认证失败,类型: {}", e.getType());
-        String type = e.getType() != null ? e.getType() : "";
-        String msg = switch (type) {
+        String msg = switch (e.getType()) {
             case NotLoginException.TOKEN_TIMEOUT,
                  NotLoginException.TOKEN_FREEZE -> "登录已过期，请重新登录";
             case NotLoginException.BE_REPLACED -> "当前账号已在其他设备登录，您已被强制下线";
