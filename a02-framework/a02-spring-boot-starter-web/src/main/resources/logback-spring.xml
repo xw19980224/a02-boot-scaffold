@@ -47,6 +47,10 @@
         </encoder>
     </appender>
 
+    <!-- 仅覆盖全量日志的滚动策略，异常日志独立保留 -->
+    <springProperty name="A02_INFO_MAX_FILE_SIZE" source="logging.logback.rollingpolicy.max-file-size" defaultValue="100MB"/>
+    <springProperty name="A02_INFO_MAX_HISTORY" source="logging.logback.rollingpolicy.max-history" defaultValue="15"/>
+
     <!-- 全量日志文件，按天 + 大小滚动 -->
     <appender name="INFO_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
         <file>${LOG_PATH}/log_info.log</file>
@@ -56,8 +60,8 @@
         </encoder>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
             <fileNamePattern>${LOG_PATH}/log-info-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
-            <maxFileSize>100MB</maxFileSize>
-            <maxHistory>15</maxHistory>
+            <maxFileSize>${A02_INFO_MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${A02_INFO_MAX_HISTORY}</maxHistory>
             <totalSizeCap>10GB</totalSizeCap>
         </rollingPolicy>
     </appender>
