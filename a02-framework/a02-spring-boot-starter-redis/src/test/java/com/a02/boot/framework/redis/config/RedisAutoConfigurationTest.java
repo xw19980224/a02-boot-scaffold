@@ -94,6 +94,43 @@ public class RedisAutoConfigurationTest {
     }
 
     @Test
+    void clusterCanLowerTheSubscriptionMinimumAlongWithThePoolSize() {
+        var config = new Config();
+        var cluster = config.useClusterServers().setSubscriptionConnectionMinimumIdleSize(8);
+
+        apply(config, Map.of(
+                "redisson.cluster-servers-config.subscription-connection-pool-size", "4",
+                "redisson.cluster-servers-config.subscription-connection-minimum-idle-size", "2"));
+
+        assertSame(cluster, ConfigSupport.getConfig(config));
+        assertEquals(4, cluster.getSubscriptionConnectionPoolSize());
+        assertEquals(2, cluster.getSubscriptionConnectionMinimumIdleSize());
+    }
+
+    @Test
+    void singleServerAcceptsZeroSubscriptionMinimumWithoutChangingThePoolSize() {
+        var config = new Config();
+        var single = config.useSingleServer().setSubscriptionConnectionPoolSize(12)
+                .setSubscriptionConnectionMinimumIdleSize(3);
+
+        apply(config, Map.of("redisson.single-server-config.subscription-connection-minimum-idle-size", "0"));
+
+        assertEquals(0, single.getSubscriptionConnectionMinimumIdleSize());
+        assertEquals(12, single.getSubscriptionConnectionPoolSize());
+    }
+
+    @Test
+    void omittedSubscriptionMinimumKeepsNativeSettingsAndValidation() {
+        var config = new Config();
+        var cluster = config.useClusterServers().setSubscriptionConnectionMinimumIdleSize(8);
+
+        apply(config, Map.of("redisson.cluster-servers-config.subscription-connection-pool-size", "4"));
+
+        assertEquals(8, cluster.getSubscriptionConnectionMinimumIdleSize());
+        assertThrows(IllegalArgumentException.class, () -> ConfigSupport.getConfig(config));
+    }
+
+    @Test
     void invalidExplicitPoolSizeStillFailsValidation() {
         var config = new Config();
         apply(config, Map.of(
