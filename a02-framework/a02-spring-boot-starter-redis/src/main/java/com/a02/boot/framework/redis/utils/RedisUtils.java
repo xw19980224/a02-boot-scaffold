@@ -367,6 +367,19 @@ public class RedisUtils {
     }
 
     /**
+     * 使用 SPOP 随机取出并移除一个 Set 成员，无需读取整个集合。
+     * 取出后不会保留成员等待确认，不适用于需要失败重投的队列。
+     *
+     * @param key 缓存键
+     * @param <T> 成员类型
+     * @return 取出的成员，键不存在时返回 null
+     */
+    public static <T> T popRandomCacheSetValue(final String key) {
+        RSet<T> rSet = CLIENT.getSet(key);
+        return rSet.removeRandom();
+    }
+
+    /**
      * 缓存Map
      *
      * @param key     缓存的键值
