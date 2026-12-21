@@ -38,6 +38,7 @@ public final class TreeUtils {
 
     /**
      * 将平铺列表构建为树结构，并指定根节点 parentId。
+     * 非空标识仅匹配指定的根节点，其他孤立或自引用节点不会成为根节点。
      *
      * @param nodes          平铺节点列表
      * @param idGetter       节点 id 获取函数
@@ -83,20 +84,18 @@ public final class TreeUtils {
 
         List<T> roots = new ArrayList<>();
         for (T node : nodeList) {
-            // 获取节点ID
-            K id = idGetter.apply(node);
-            // 获取parent ID
             K parentId = parentIdGetter.apply(node);
-
             if (Objects.equals(parentId, rootParentId)) {
                 roots.add(node);
-            } else if (rootParentId == null && !idToNodeMap.containsKey(parentId)) {
+                continue;
+            }
+
+            // 索引存放的是原始节点，按对象身份判断自引用，避免把自己加入 children。
+            T parent = idToNodeMap.get(parentId);
+            if (parent != null && parent != node) {
+                childrenMap.get(parent).add(node);
+            } else if (rootParentId == null) {
                 roots.add(node);
-            } else {
-                T parent = idToNodeMap.get(parentId);
-                if (parent != null) {
-                    childrenMap.get(parent).add(node);
-                }
             }
         }
 
