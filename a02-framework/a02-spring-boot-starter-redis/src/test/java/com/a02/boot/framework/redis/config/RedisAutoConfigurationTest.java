@@ -9,6 +9,7 @@ import org.redisson.config.SubscriptionMode;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,6 +63,60 @@ public class RedisAutoConfigurationTest {
         assertSame(sentinel, ConfigSupport.getConfig(config));
         assertEquals(3200, sentinel.getTimeout());
         assertEquals("orders", sentinel.getMasterName());
+    }
+
+    @Test
+    void masterSlaveKeepsNativeAddressesAndTimeout() {
+        var config = new Config();
+        var servers = config.useMasterSlaveServers()
+                .setMasterAddress("redis://localhost:6379")
+                .addSlaveAddress("redis://localhost:6380")
+                .setTimeout(3100);
+
+        apply(config, BOTH_MODES);
+
+        assertSame(servers, ConfigSupport.getConfig(config));
+        assertEquals("redis://localhost:6379", servers.getMasterAddress());
+        assertTrue(servers.getSlaveAddresses().contains("redis://localhost:6380"));
+        assertEquals(3100, servers.getTimeout());
+    }
+
+    @Test
+    void replicatedKeepsNativeNodesAndTimeoutWithClusterDefaults() {
+        var config = new Config();
+        var servers = config.useReplicatedServers()
+                .addNodeAddress("redis://localhost:6379", "redis://localhost:6380")
+                .setTimeout(3200);
+
+        apply(config, Map.of("redisson.cluster-servers-config.timeout", "4600"));
+
+        assertSame(servers, ConfigSupport.getConfig(config));
+        assertEquals(List.of("redis://localhost:6379", "redis://localhost:6380"),
+                servers.getNodeAddresses());
+        assertEquals(3200, servers.getTimeout());
+    }
+
+    @Test
+    void emptyConfigStillInitializesTheRequestedMode() {
+        var single = new Config();
+        apply(single, Map.of("redisson.single-server-config.timeout", "2300"));
+        assertTrue(single.isSingleConfig());
+        assertEquals(2300, ConfigSupport.getConfig(single).getTimeout());
+
+        var cluster = new Config();
+        apply(cluster, Map.of("redisson.cluster-servers-config.timeout", "4600"));
+        assertTrue(cluster.isClusterConfig());
+        assertEquals(4600, ConfigSupport.getConfig(cluster).getTimeout());
+    }
+
+    @Test
+    void nativePoolValidationStillRunsAfterCustomization() {
+        var config = new Config();
+        config.useMasterSlaveServers().setMasterConnectionMinimumIdleSize(8).setMasterConnectionPoolSize(4);
+
+        apply(config, BOTH_MODES);
+
+        assertThrows(IllegalArgumentException.class, () -> ConfigSupport.getConfig(config));
     }
 
     @Test
