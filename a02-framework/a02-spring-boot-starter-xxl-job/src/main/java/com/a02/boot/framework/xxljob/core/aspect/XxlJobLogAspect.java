@@ -15,8 +15,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.TimeUnit;
 
 /**
  * XXL-Job 定时任务日志切面
@@ -44,6 +44,8 @@ public class XxlJobLogAspect {
         JobLog jobLog = new JobLog();
         jobLog.setUniqueId(UUID.fastUUID().toString());
         jobLog.setTraceId(traceId);
+        // 本地时间用于展示，耗时用单调时钟，避免校时或夏令时切换造成跳变。
+        long startNanos = System.nanoTime();
         jobLog.setStartTime(LocalDateTime.now());
         jobLog.setJobName(jobName);
         jobLog.setJobParam(jobParam);
@@ -58,7 +60,7 @@ public class XxlJobLogAspect {
             // 记录响应
             jobLog.setFlag(true);
             jobLog.setEndTime(LocalDateTime.now());
-            long costTime = Duration.between(jobLog.getStartTime(), jobLog.getEndTime()).toMillis();
+            long costTime = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
 
             String resultStr = JSONObject.toJSONString(result);
             jobLog.setResult(resultStr);
@@ -71,8 +73,8 @@ public class XxlJobLogAspect {
             // 记录异常
             jobLog.setFlag(false);
             jobLog.setEndTime(LocalDateTime.now());
+            long costTime = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
             jobLog.setErrorMsg(ExceptionUtil.getMessage(e));
-            long costTime = Duration.between(jobLog.getStartTime(), jobLog.getEndTime()).toMillis();
 
             log.error("[XxlJobLog] 任务异常 | traceId: {} | 任务名称: {} | 耗时: {}ms | 异常信息: {}",
                     traceId, jobName, costTime, jobLog.getErrorMsg());
