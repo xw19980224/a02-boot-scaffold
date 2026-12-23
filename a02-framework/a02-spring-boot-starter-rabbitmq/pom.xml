@@ -15,6 +15,12 @@
     <description>RabbitMQ 自动配置模块（支持延迟队列）</description>
 
     <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+
         <!-- Spring AMQP -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

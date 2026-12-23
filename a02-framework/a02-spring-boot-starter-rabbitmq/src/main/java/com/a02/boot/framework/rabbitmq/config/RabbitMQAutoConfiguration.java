@@ -9,6 +9,7 @@ import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -40,10 +41,11 @@ public class RabbitMQAutoConfiguration {
     }
 
     /**
-     * 事件发布器
+     * 仅在可以确定唯一模板时提供默认事件发布器。
      */
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnSingleCandidate(RabbitTemplate.class)
     public EventPublisher eventPublisher(RabbitTemplate rabbitTemplate,
                                          ObjectMapper objectMapper) {
         return new EventPublisher(rabbitTemplate, objectMapper);
