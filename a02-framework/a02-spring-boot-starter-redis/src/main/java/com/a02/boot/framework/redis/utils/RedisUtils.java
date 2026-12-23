@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.redisson.api.*;
 import org.redisson.api.options.KeysScanOptions;
+import org.redisson.client.codec.StringCodec;
 
 import java.time.Duration;
 import java.util.Collection;
@@ -507,6 +508,34 @@ public class RedisUtils {
     public static long incrAtomicValue(String key) {
         RAtomicLong atomic = CLIENT.getAtomicLong(key);
         return atomic.incrementAndGet();
+    }
+
+    /**
+     * 为新计数器设置固定窗口并递增，已有键只递增，不延长其剩余时间。
+     * <p>首次创建和设置过期时间在 Redis 端一次完成。请使用独立的窗口键；
+     * 已有的永久计数器仍然是永久键。网络超时后重试可能重复计数。</p>
+     *
+     * @param key Redis 键
+     * @param window 首次创建时的有效期，按毫秒截断，至少为 1 毫秒
+     * @return 递增后的计数，首次创建时为 1
+     * @throws IllegalArgumentException 有效期不足 1 毫秒
+     * @throws ArithmeticException 有效期换算为毫秒时溢出
+     */
+    public static long incrAtomicValue(String key, Duration window) {
+        long millis = window.toMillis();
+        if (millis < 1) {
+            throw new IllegalArgumentException("计数窗口至少为 1 毫秒");
+        }
+        // INCR 保留原 TTL。用 GET 返回十进制字符串，避免 Lua 数值丢失长整数精度。
+        String value = CLIENT.getScript(StringCodec.INSTANCE).eval(
+                RScript.Mode.READ_WRITE, """
+                        if redis.call('SET', KEYS[1], '1', 'PX', ARGV[1], 'NX') then
+                            return '1'
+                        end
+                        redis.call('INCR', KEYS[1])
+                        return redis.call('GET', KEYS[1])
+                        """, RScript.ReturnType.VALUE, List.of(key), Long.toString(millis));
+        return Long.parseLong(value);
     }
 
     /**
