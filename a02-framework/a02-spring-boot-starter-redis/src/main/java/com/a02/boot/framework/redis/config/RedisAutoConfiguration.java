@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.redisson.client.codec.StringCodec;
 import org.redisson.codec.CompositeCodec;
 import org.redisson.codec.TypedJsonJacksonCodec;
+import org.redisson.config.Config;
 import org.redisson.spring.starter.RedissonAutoConfigurationCustomizer;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -70,8 +71,10 @@ public class RedisAutoConfiguration {
             
             PropertyMapper mapper = PropertyMapper.get().alwaysApplyingWhenNonNull();
             // Spring Boot 已选定连接模式时，只应用对应的参数。空 Config 保留原来的初始化行为。
-            boolean modeSelected = config.isSingleConfig() || config.isClusterConfig() || config.isSentinelConfig();
             var single = redissonProperties.getSingleServerConfig();
+            var cluster = redissonProperties.getClusterServersConfig();
+            boolean modeSelected = config.isSingleConfig() || config.isClusterConfig() || config.isSentinelConfig()
+                    || ((single != null || cluster != null) && new NativeServerModes(config).isSelected());
             if (single != null && (!modeSelected || config.isSingleConfig())) {
                 var server = config.useSingleServer();
                 mapper.from(single::getTimeout).to(server::setTimeout);
@@ -81,7 +84,6 @@ public class RedisAutoConfiguration {
                 mapper.from(single::getConnectionMinimumIdleSize).to(server::setConnectionMinimumIdleSize);
                 mapper.from(single::getConnectionPoolSize).to(server::setConnectionPoolSize);
             }
-            var cluster = redissonProperties.getClusterServersConfig();
             if (cluster != null && (!modeSelected || config.isClusterConfig())) {
                 var server = config.useClusterServers();
                 mapper.from(cluster::getTimeout).to(server::setTimeout);
@@ -98,5 +100,18 @@ public class RedisAutoConfiguration {
 
             log.info("初始化Redis配置");
         };
+    }
+
+    // Redisson 3.52 只为单机、集群和哨兵提供公开的模式判断。
+    // 在配置副本上读取另外两种模式，避免切换原配置或提前校验尚未绑定完的连接池参数。
+    private static final class NativeServerModes extends Config {
+
+        private NativeServerModes(Config config) {
+            super(config);
+        }
+
+        private boolean isSelected() {
+            return getMasterSlaveServersConfig() != null || getReplicatedServersConfig() != null;
+        }
     }
 }
