@@ -59,6 +59,19 @@ A02 Boot 是基于 Spring Boot 3.5.8 二次开发的多模块脚手架：
 
 现状：能构建，`a02-demo` 不连数据库即可启动；但 Kafka/Crypto 只有骨架，`a02-module` 还是空的，测试和文档也不完整。这些都在等你来改。
 
+### 升级说明：后台任务与 Web 应用
+
+`a02-common` 改用 `spring-boot-starter-json`，保留 Jackson 自动配置。只引入 `a02-spring-boot-starter-kafka` 的后台任务不再因公共模块启动嵌入式 Tomcat。
+
+如果应用之前通过 `a02-common` 间接获得 Spring MVC 和 Tomcat，请在应用的 `pom.xml` 中显式添加以下依赖。仓库中的四个应用已引入 `a02-spring-boot-starter-web`，无需重复添加。
+
+```xml
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-web</artifactId>
+</dependency>
+```
+
 ## 先跑起来
 
 需要 JDK 17+、Maven 3.8+。
