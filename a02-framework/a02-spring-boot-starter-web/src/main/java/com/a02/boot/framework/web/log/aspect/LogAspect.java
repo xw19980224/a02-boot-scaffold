@@ -9,10 +9,13 @@ import com.a02.boot.framework.core.utils.IPUtils;
 import com.a02.boot.framework.web.log.annotation.WebLog;
 import com.a02.boot.framework.web.log.entity.ApiLog;
 import com.a02.boot.framework.web.log.event.WebLogEvent;
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.StdScalarSerializer;
 import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.AfterReturning;
 import org.aspectj.lang.annotation.AfterThrowing;
@@ -30,6 +33,7 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -42,7 +46,6 @@ import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_H
 @Aspect
 @Component
 @Order(1)
-@RequiredArgsConstructor
 public class LogAspect {
 
     private static final Logger log = LoggerFactory.getLogger(LogAspect.class);
@@ -60,6 +63,27 @@ public class LogAspect {
     );
 
     private static final ThreadLocal<Long> START_TIME = new ThreadLocal<>();
+
+    /**
+     * 只在日志专用的 {@link ObjectMapper} 副本上记录 {@code byte[]} 的长度，
+     * 避免在截断前编码整个文件，也不影响业务 JSON。
+     */
+    public LogAspect(ObjectMapper objectMapper, ApplicationEventPublisher eventPublisher) {
+        SimpleModule module = new SimpleModule();
+        module.addSerializer(byte[].class, new StdScalarSerializer<byte[]>(byte[].class) {
+            @Override
+            public void serialize(byte[] value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                gen.writeString("[bytes=" + value.length + "]");
+            }
+
+            @Override
+            public boolean isEmpty(SerializerProvider provider, byte[] value) {
+                return value.length == 0;
+            }
+        });
+        this.objectMapper = objectMapper.copy().registerModule(module);
+        this.eventPublisher = eventPublisher;
+    }
 
     @Before("@annotation(webLog)")
     public void doBefore(JoinPoint joinPoint, WebLog webLog) {
