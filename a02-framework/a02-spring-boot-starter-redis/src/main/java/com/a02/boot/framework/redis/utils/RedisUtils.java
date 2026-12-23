@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -573,5 +574,24 @@ public class RedisUtils {
     public static Boolean hasKey(String key) {
         RKeys rKeys = CLIENT.getKeys();
         return rKeys.countExists(key) > 0;
+    }
+
+    /**
+     * 批量统计已存在的键，不读取键值。单机使用一次 EXISTS，集群按槽查询后汇总，
+     * 不保证跨槽结果来自同一时刻。
+     *
+     * @param keys 待检查的键名集合，传入 null 或空集合时返回 0
+     * @return 已存在的键数
+     * @throws NullPointerException 集合中包含 null 元素时抛出
+     */
+    public static long countExistingKeys(final Set<String> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return 0L;
+        }
+        String[] names = keys.toArray(String[]::new);
+        for (String name : names) {
+            Objects.requireNonNull(name, "key");
+        }
+        return CLIENT.getKeys().countExists(names);
     }
 }
