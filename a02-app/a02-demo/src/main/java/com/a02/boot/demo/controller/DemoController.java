@@ -6,6 +6,7 @@ import com.a02.boot.framework.web.desensitize.annotation.Desensitize;
 import com.a02.boot.framework.web.desensitize.enums.DesensitizeType;
 import com.a02.boot.framework.web.log.annotation.WebLog;
 import com.a02.boot.framework.web.log.enums.BusinessType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -18,8 +19,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 示例接口：演示统一响应、参数校验、脱敏与操作日志。
@@ -29,15 +28,28 @@ import java.util.Map;
 public class DemoController {
 
     /**
-     * 最简单的连通性接口。
+     * 返回问候语和服务器本地时间。
+     *
+     * @param name 称呼，省略时使用 A02
+     * @return 包含问候语和时间的统一响应
      */
     @GetMapping("/hello")
-    public ApiResponse<Map<String, Object>> hello(
-            @RequestParam(defaultValue = "A02") String name) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("message", "Hello, " + name);
-        data.put("time", LocalDateTime.now());
-        return ApiResponse.success(data);
+    public ApiResponse<HelloVO> hello(@RequestParam(defaultValue = "A02") String name) {
+        return ApiResponse.success(new HelloVO("Hello, " + name, LocalDateTime.now()));
+    }
+
+    /**
+     * 问候响应。
+     *
+     * @param message 问候语
+     * @param time    服务器本地时间，不含时区偏移
+     */
+    public record HelloVO(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "Hello, A02")
+            String message,
+            @Schema(type = "string", format = "date-time-local", requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "服务器本地时间，不含时区偏移", example = "2026-03-14T17:11:30.123")
+            LocalDateTime time) {
     }
 
     /**

@@ -75,6 +75,18 @@ curl "http://localhost:8083/demo/hello?name=A02"
 
 Swagger：<http://localhost:8083/swagger-ui.html>
 
+**问候接口**
+
+`GET /demo/hello` 默认返回 `data.message` 为 `Hello, A02`。传入 `?name=Worker` 时，`data` 示例如下。
+
+```json
+{"message":"Hello, Worker","time":"2026-03-14T17:11:30.123"}
+```
+
+`time` 是服务器本地时间，不含时区偏移。`/v3/api-docs` 和 `/v3/api-docs/default` 都使用 [`date-time-local`](https://spec.openapis.org/registry/format/date-time-local) 描述它。生成工具若将它映射为字符串，请按本地时间解析。
+
+HTTP 响应结构保持不变。直接调用 `DemoController.hello` 的 Java 代码需要将 `ApiResponse<Map<String, Object>>` 更新为 `ApiResponse<DemoController.HelloVO>`，改用 `getData().message()` 和 `getData().time()` 读取字段。
+
 `a02-admin` / `a02-portal` 需要 MySQL、Redis；敏感配置全部走环境变量，见各模块 `application*.yml`，不要提交真实密钥。
 
 构建校验：
