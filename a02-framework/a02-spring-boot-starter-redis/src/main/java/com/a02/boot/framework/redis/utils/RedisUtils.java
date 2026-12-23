@@ -427,6 +427,21 @@ public class RedisUtils {
     }
 
     /**
+     * 仅在 Hash 字段仍存在时原子更新其值，避免刷新缓存时重新创建已删除的字段。
+     * 只判断字段是否存在，不比较旧值。
+     *
+     * @param key   Redis 键
+     * @param hKey  Hash 字段
+     * @param value 新值
+     * @param <T>   值类型
+     * @return 字段存在并已写入时返回 true（包括新旧值相同），键或字段不存在时返回 false
+     */
+    public static <T> boolean setCacheMapValueIfExists(final String key, final String hKey, final T value) {
+        RMap<String, T> rMap = CLIENT.getMap(key);
+        return rMap.fastReplace(hKey, value);
+    }
+
+    /**
      * 获取Hash中的数据
      *
      * @param key  Redis键
