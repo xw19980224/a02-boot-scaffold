@@ -90,7 +90,7 @@ public class WebBannerAutoConfiguration {
                     banner.append("  Network:     ").append(networkUrl).append(System.lineSeparator());
                 }
 
-                if (isSpringDocEnabled()) {
+                if (isSpringDocOnApplicationPort()) {
                     if (environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, Boolean.TRUE)) {
                         banner.append("  Swagger UI:  ").append(localUrl)
                                 .append(environment.getProperty("springdoc.swagger-ui.path", "/swagger-ui.html"))
@@ -133,10 +133,12 @@ public class WebBannerAutoConfiguration {
         }
 
         /**
+         * 只显示应用端口的文档入口。管理端口的路径和暴露范围由 Actuator 单独配置。
          * 关闭 API 文档时不打印两个入口。单独关闭 Swagger UI 时，JSON 文档仍可访问。
          */
-        private boolean isSpringDocEnabled() {
+        private boolean isSpringDocOnApplicationPort() {
             return ClassUtils.isPresent("io.swagger.v3.oas.models.OpenAPI", getClass().getClassLoader())
+                    && !environment.getProperty("springdoc.use-management-port", Boolean.class, Boolean.FALSE)
                     && environment.getProperty("a02.web.springdoc.enabled", Boolean.class, Boolean.TRUE)
                     && environment.getProperty("springdoc.api-docs.enabled", Boolean.class, Boolean.TRUE);
         }

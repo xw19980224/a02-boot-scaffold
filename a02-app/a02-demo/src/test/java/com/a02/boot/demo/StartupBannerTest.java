@@ -33,6 +33,23 @@ class StartupBannerTest {
     }
 
     @Test
+    void doesNotAdvertiseSpringDocOnTheApplicationPortWhenMovedToManagement() {
+        environment.withProperty("server.servlet.context-path", "/shop")
+                .withProperty("management.server.port", "19090")
+                .withProperty("springdoc.use-management-port", "true");
+        assertThat(banner()).contains("http://localhost:18083/shop")
+                .doesNotContain("Swagger UI", "API Docs", "/swagger-ui.html", "/v3/api-docs");
+    }
+
+    @Test
+    void separateManagementPortAloneDoesNotMoveSpringDoc() {
+        environment.withProperty("management.server.port", "19090")
+                .withProperty("springdoc.use-management-port", "false");
+        assertThat(banner()).contains("http://localhost:18083/swagger-ui.html",
+                "http://localhost:18083/v3/api-docs");
+    }
+
+    @Test
     void disablingUiKeepsTheJsonLink() {
         environment.withProperty("springdoc.swagger-ui.enabled", "false");
         assertThat(banner()).contains("http://localhost:18083/v3/api-docs")
