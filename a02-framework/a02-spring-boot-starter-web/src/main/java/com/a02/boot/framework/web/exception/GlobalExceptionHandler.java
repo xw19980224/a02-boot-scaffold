@@ -13,6 +13,7 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
@@ -45,6 +46,19 @@ public class GlobalExceptionHandler {
     public ApiResponse<Map<String, String>> handleBindException(BindException ex) {
         String message = validationMessage(ex.getBindingResult(), "参数绑定失败");
         log.warn("参数绑定异常: {}", message);
+        return ApiResponse.failed(ResponseEnum.BAD_REQUEST.getCode(), message);
+    }
+
+    /**
+     * 处理 multipart 请求缺少必填文件或其他必填部件的异常。
+     *
+     * @param ex 包含所需部件名称的异常
+     * @return 业务码为 400 的统一响应，提示调用方补齐对应字段
+     */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ApiResponse<Void> handleMissingRequestPart(MissingServletRequestPartException ex) {
+        String message = "缺少必填上传字段：" + ex.getRequestPartName();
+        log.warn("上传参数异常: {}", message);
         return ApiResponse.failed(ResponseEnum.BAD_REQUEST.getCode(), message);
     }
 
