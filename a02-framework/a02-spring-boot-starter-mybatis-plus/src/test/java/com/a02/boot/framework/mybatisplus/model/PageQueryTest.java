@@ -41,11 +41,27 @@ public class PageQueryTest {
     }
 
     @Test
+    void acceptsUppercaseDirectionsWithoutChangingTheFields() {
+        var items = orders("createTime, id", "DESC, ASC");
+        assertEquals(List.of("create_time", "id"), items.stream().map(OrderItem::getColumn).toList());
+        assertEquals(List.of(false, true), items.stream().map(OrderItem::isAsc).toList());
+    }
+
+    @Test
+    void acceptsLongDirectionsRegardlessOfCase() {
+        assertTrue(orders("id", "ASCENDING").get(0).isAsc());
+        var items = orders("id, updateTime", " Descending ");
+        assertEquals(2, items.size());
+        assertTrue(items.stream().noneMatch(OrderItem::isAsc));
+    }
+
+    @Test
     void rejectsMismatchedCountsAndEmptyParts() {
         assertThrows(BizException.class, () -> orders("id", "asc,desc"));
         assertThrows(BizException.class, () -> orders("id,", "asc"));
         assertThrows(BizException.class, () -> orders("id,createTime", "asc,"));
         assertThrows(BizException.class, () -> orders("id", "other"));
+        assertThrows(BizException.class, () -> orders("id", "DESCENDINGX"));
     }
 
     @Test
