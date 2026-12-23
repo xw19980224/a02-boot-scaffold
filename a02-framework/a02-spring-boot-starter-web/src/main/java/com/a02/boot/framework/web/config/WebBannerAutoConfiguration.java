@@ -68,6 +68,14 @@ public class WebBannerAutoConfiguration {
         @Override
         public void run(ApplicationArguments args) {
             try {
+                String appName = environment.getProperty("spring.application.name", "application");
+                int port = resolvePort();
+                // server.port=-1 时仍会创建 Web 上下文，但没有可访问的 HTTP 端点。
+                if (port < 0) {
+                    log.info("Application: {} is running! (HTTP disabled)", appName);
+                    return;
+                }
+
                 String contextPath = environment.getProperty("server.servlet.context-path", "");
                 if ("/".equals(contextPath)) {
                     contextPath = "";
@@ -75,8 +83,7 @@ public class WebBannerAutoConfiguration {
                 // 只配置 SSL bundle 时也沿用 Spring Boot 的默认启用规则。
                 Ssl ssl = Binder.get(environment).bind("server.ssl", Ssl.class).orElse(null);
                 String scheme = Ssl.isEnabled(ssl) ? "https" : "http";
-                String appName = environment.getProperty("spring.application.name", "application");
-                String localUrl = scheme + "://localhost:" + resolvePort() + contextPath;
+                String localUrl = scheme + "://localhost:" + port + contextPath;
 
                 StringBuilder banner = new StringBuilder()
                         .append(System.lineSeparator())
@@ -85,7 +92,7 @@ public class WebBannerAutoConfiguration {
                         .append("----------------------------------------------------------").append(System.lineSeparator())
                         .append("  Local:       ").append(localUrl).append(System.lineSeparator());
 
-                String networkUrl = buildNetworkUrl(scheme, contextPath);
+                String networkUrl = buildNetworkUrl(scheme, port, contextPath);
                 if (networkUrl != null) {
                     banner.append("  Network:     ").append(networkUrl).append(System.lineSeparator());
                 }
@@ -123,10 +130,10 @@ public class WebBannerAutoConfiguration {
         /**
          * 构建局域网访问地址，多网卡/容器环境下解析失败时不打印该行
          */
-        private String buildNetworkUrl(String scheme, String contextPath) {
+        private String buildNetworkUrl(String scheme, int port, String contextPath) {
             try {
                 String ip = InetAddress.getLocalHost().getHostAddress();
-                return scheme + "://" + ip + ":" + resolvePort() + contextPath;
+                return scheme + "://" + ip + ":" + port + contextPath;
             } catch (Exception e) {
                 return null;
             }
