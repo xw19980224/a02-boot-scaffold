@@ -45,7 +45,9 @@ logging:
     root: info
   file:
     name: /app/logs/a02-portal.log
-    max-size: 100MB
-    max-history: 30
+  logback:
+    rollingpolicy:
+      max-file-size: 100MB
+      max-history: 30
 
   
