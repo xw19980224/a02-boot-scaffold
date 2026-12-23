@@ -212,6 +212,16 @@ public class RedisUtils {
     }
 
     /**
+     * 用 STRLEN 查询缓存对象编码后的字节数，不回传值，也不包含 Redis 的存储开销。
+     *
+     * @param key 缓存键
+     * @return 值的字节数；键不存在或值为零字节时返回 0
+     */
+    public static long getCacheObjectSizeInBytes(final String key) {
+        return CLIENT.getBucket(key).size();
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值
@@ -436,6 +446,18 @@ public class RedisUtils {
     public static <T> T getCacheMapValue(final String key, final String hKey) {
         RMap<String, T> rMap = CLIENT.getMap(key);
         return rMap.get(hKey);
+    }
+
+    /**
+     * 用 HSTRLEN 查询单个 Hash 字段值编码后的字节数，不回传值。需要 Redis 3.2+。
+     *
+     * @param key  Redis 键
+     * @param hKey Hash 字段名
+     * @return 值的字节数；键或字段不存在、值为零字节时返回 0
+     */
+    public static int getCacheMapValueSizeInBytes(final String key, final String hKey) {
+        RMap<String, ?> rMap = CLIENT.getMap(key);
+        return rMap.valueSize(hKey);
     }
 
     /**
