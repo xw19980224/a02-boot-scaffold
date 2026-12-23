@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.net.InetAddress;
 
@@ -93,11 +94,11 @@ public class WebBannerAutoConfiguration {
                 if (isSpringDocEnabled()) {
                     if (environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class, Boolean.TRUE)) {
                         banner.append("  Swagger UI:  ").append(localUrl)
-                                .append(environment.getProperty("springdoc.swagger-ui.path", "/swagger-ui.html"))
+                                .append(docPath("springdoc.swagger-ui.path", "/swagger-ui.html"))
                                 .append(System.lineSeparator());
                     }
                     banner.append("  API Docs:    ").append(localUrl)
-                            .append(environment.getProperty("springdoc.api-docs.path", "/v3/api-docs"))
+                            .append(docPath("springdoc.api-docs.path", "/v3/api-docs"))
                             .append(System.lineSeparator());
                 }
 
@@ -107,6 +108,11 @@ public class WebBannerAutoConfiguration {
             } catch (Exception e) {
                 log.warn("Failed to print startup banner", e);
             }
+        }
+
+        private String docPath(String property, String defaultPath) {
+            // 与 Spring MVC 的请求映射保持一致，非空路径缺少前导斜杠时补齐。
+            return PathPatternParser.defaultInstance.initFullPathPattern(environment.getProperty(property, defaultPath));
         }
 
         /**
