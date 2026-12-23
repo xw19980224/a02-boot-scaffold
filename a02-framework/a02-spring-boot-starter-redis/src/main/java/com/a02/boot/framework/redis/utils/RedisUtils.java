@@ -367,6 +367,23 @@ public class RedisUtils {
     }
 
     /**
+     * 返回候选中已在缓存 Set 内的成员，保留候选顺序及重复项。
+     * 使用 Redis 6.2+ 的 SMISMEMBER，适合按页查询。
+     *
+     * @param key        缓存键值
+     * @param candidates 候选成员，集合及成员均不可为 null
+     * @return 命中的候选成员，未命中时返回空列表
+     */
+    public static <T> List<T> filterCacheSetMembers(String key, Collection<T> candidates) {
+        List<T> page = List.copyOf(candidates);
+        if (page.isEmpty()) {
+            return List.of();
+        }
+        RSet<T> set = CLIENT.getSet(key);
+        return set.containsEach(page);
+    }
+
+    /**
      * 缓存Map
      *
      * @param key     缓存的键值
