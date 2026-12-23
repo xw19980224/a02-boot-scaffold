@@ -13,14 +13,21 @@ import com.google.gson.JsonSerializer;
 import com.google.gson.reflect.TypeToken;
 
 import java.lang.reflect.Type;
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
+import java.util.Date;
+import java.util.regex.Pattern;
 
 /**
  * Gson 工具类
  * <p>
  * 提供统一的 JSON 序列化与反序列化能力，默认忽略 null 字段，
- * 并与项目 Jackson 配置保持一致的时间格式（yyyy-MM-dd HH:mm:ss）。
+ * {@link LocalDateTime} 使用 yyyy-MM-dd HH:mm:ss。
+ * {@link Date} 也可按系统时区读取该格式，写出时仍采用 Gson 默认格式。
+ * 本地时间处于夏令时跳过或重复的时段时，应传入带偏移量的 ISO 时间。
  */
 public final class GsonUtil {
 
@@ -78,11 +85,44 @@ public final class GsonUtil {
     private static Gson createGson(boolean prettyPrinting) {
         GsonBuilder builder = new GsonBuilder()
                 .disableHtmlEscaping()
+                .registerTypeAdapter(Date.class, new DateReader())
                 .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeTypeAdapter());
         if (prettyPrinting) {
             builder.setPrettyPrinting();
         }
         return builder.create();
+    }
+
+    private static final class DateReader implements JsonDeserializer<Date> {
+        private static final Pattern LOCAL_TEXT = Pattern.compile(
+                "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}");
+        private static final DateTimeFormatter LOCAL_SECONDS = DateTimeFormatter
+                .ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT);
+        private static final Gson DEFAULT_GSON = new Gson();
+
+        @Override
+        public Date deserialize(JsonElement json, Type type, JsonDeserializationContext context) {
+            if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isString()) {
+                String text = json.getAsString();
+                if (LOCAL_TEXT.matcher(text).matches()) {
+                    return readLocalTime(text);
+                }
+            }
+            return DEFAULT_GSON.fromJson(json, Date.class);
+        }
+
+        private static Date readLocalTime(String text) {
+            try {
+                LocalDateTime time = LocalDateTime.parse(text, LOCAL_SECONDS);
+                var offsets = ZoneId.systemDefault().getRules().getValidOffsets(time);
+                if (offsets.size() != 1) {
+                    throw new JsonParseException("Local date requires an explicit UTC offset");
+                }
+                return Date.from(time.toInstant(offsets.get(0)));
+            } catch (DateTimeException e) {
+                throw new JsonParseException("Expected " + DEFAULT_DATE_FORMAT, e);
+            }
+        }
     }
 
     private static final class LocalDateTimeTypeAdapter implements JsonSerializer<LocalDateTime>, JsonDeserializer<LocalDateTime> {
