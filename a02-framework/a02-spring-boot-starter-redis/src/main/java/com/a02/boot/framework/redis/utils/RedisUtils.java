@@ -243,9 +243,8 @@ public class RedisUtils {
         if (collection == null || collection.isEmpty()) {
             return;
         }
-        RBatch batch = CLIENT.createBatch();
-        collection.forEach(t -> batch.getBucket(t.toString()).deleteAsync());
-        batch.execute();
+        String[] keys = collection.stream().map(Object::toString).toArray(String[]::new);
+        CLIENT.getKeys().delete(keys);
     }
 
     /**
