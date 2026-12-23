@@ -2,6 +2,7 @@ package com.a02.boot.framework.xxljob.core.aspect;
 
 import cn.hutool.core.exceptions.ExceptionUtil;
 import cn.hutool.core.lang.UUID;
+import com.a02.boot.framework.xxljob.config.XxlJobProperties;
 import com.a02.boot.framework.xxljob.core.domain.JobLog;
 import com.alibaba.fastjson2.JSONObject;
 import com.xxl.job.core.context.XxlJobContext;
@@ -14,6 +15,8 @@ import org.aspectj.lang.annotation.Aspect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -33,6 +36,16 @@ import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID;
 @RequiredArgsConstructor
 public class XxlJobLogAspect {
     private static final Logger log = LoggerFactory.getLogger(XxlJobLogAspect.class);
+
+    private ApplicationEventPublisher logPublisher;
+
+    // 保留无参构造和脱离自动配置单独使用切面的方式。
+    @Autowired(required = false)
+    void configureLogPublisher(XxlJobProperties properties, ApplicationEventPublisher publisher) {
+        if (properties.isEnabled() && properties.isPublishLogEvent()) {
+            logPublisher = publisher;
+        }
+    }
 
     @Around("@annotation(xxlJob)")
     public Object around(ProceedingJoinPoint joinPoint, XxlJob xxlJob) throws Throwable {
@@ -94,11 +107,22 @@ public class XxlJobLogAspect {
 
             throw e;
         } finally {
-            // 调度线程可能复用，嵌套调用时还需恢复外层任务的标识。
-            if (previousTraceId == null) {
-                MDC.remove(TRACE_ID);
-            } else {
-                MDC.put(TRACE_ID, previousTraceId);
+            // 三条结束路径只发布一次。同步监听器仍能读取本次任务的 traceId。
+            try {
+                if (logPublisher != null) {
+                    logPublisher.publishEvent(jobLog);
+                }
+            } catch (RuntimeException ex) {
+                // 记录失败不能触发业务重试，也不能覆盖原始任务异常。
+                log.warn("[XxlJobLog] 日志事件发布失败 | traceId: {} | 任务名称: {} | 异常类型: {}",
+                        traceId, jobName, ex.getClass().getName());
+            } finally {
+                // 调度线程可能复用，嵌套调用时还需恢复外层任务的标识。
+                if (previousTraceId == null) {
+                    MDC.remove(TRACE_ID);
+                } else {
+                    MDC.put(TRACE_ID, previousTraceId);
+                }
             }
         }
     }
