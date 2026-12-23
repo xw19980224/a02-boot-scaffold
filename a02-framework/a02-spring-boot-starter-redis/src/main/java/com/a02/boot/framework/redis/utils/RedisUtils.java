@@ -212,6 +212,23 @@ public class RedisUtils {
     }
 
     /**
+     * Reads a bounded group of independent object keys using Redisson's batched MGET.
+     * Missing keys and keys of other Redis types are omitted. In a cluster, reads
+     * may span multiple slots and do not form a single atomic snapshot.
+     *
+     * @param keys object keys for one batch, for example one page of product IDs
+     * @param <T> the common value type stored by {@link #setCacheObject(String, Object)}
+     * @return unordered hits by key, or an empty map for null or empty input
+     * @throws NullPointerException if the collection contains a null key
+     */
+    public static <T> Map<String, T> getCacheObjects(final Collection<String> keys) {
+        if (keys == null || keys.isEmpty()) {
+            return Map.of();
+        }
+        return CLIENT.getBuckets().get(Set.copyOf(keys).toArray(String[]::new));
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值
