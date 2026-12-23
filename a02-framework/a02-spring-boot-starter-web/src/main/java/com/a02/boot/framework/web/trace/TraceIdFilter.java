@@ -23,7 +23,8 @@ import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_H
  * <p>日志 pattern 通过 {@code %X{traceId}} 输出该值。请求结束后在 {@code finally} 中清理 MDC，
  * 避免 Servlet 线程复用时把上一个请求的 traceId 带到下一个请求。
  *
- * <p>注意：这里只覆盖同步请求链路；异步请求需要自行传递 traceId。
+ * <p>过滤器只覆盖同步请求。使用 Boot 任务执行器时，可通过
+ * {@code a02.web.trace.task-decorator-enabled=true} 启用 {@link TraceIdTaskDecorator}。
  *
  * @author a02-boot
  */

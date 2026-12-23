@@ -59,6 +59,23 @@ A02 Boot 是基于 Spring Boot 3.5.8 二次开发的多模块脚手架：
 
 现状：能构建，`a02-demo` 不连数据库即可启动；但 Kafka/Crypto 只有骨架，`a02-module` 还是空的，测试和文档也不完整。这些都在等你来改。
 
+## 让后台任务沿用请求编号
+
+使用 Web Starter 时，可在应用中开启以下选项（默认关闭）。
+
+```properties
+a02.web.trace.task-decorator-enabled=true
+```
+
+例如，创建订单的接口调用另一个 Bean 的 `@Async` 方法生成回执。
+在已启用 `@EnableAsync` 且使用 Spring Boot 默认任务执行器的应用里，
+回执日志的 `%X{traceId}` 会与响应头 `X-Trace-Id` 一致，便于按同一个编号查找两段日志。
+只复制提交时的 `traceId`，后台任务结束或抛错时恢复执行线程的原值。
+
+应用已有 `TaskDecorator` Bean 时保留原配置。自行创建的 `ThreadPoolTaskExecutor`
+可显式设置 `TraceIdTaskDecorator`，已有装饰器时可用 Spring 的 `CompositeTaskDecorator` 组合。
+此选项不启用 `@Async`，也不影响直接使用公共线程池的 `CompletableFuture.supplyAsync`。
+
 ## 先跑起来
 
 需要 JDK 17+、Maven 3.8+。
