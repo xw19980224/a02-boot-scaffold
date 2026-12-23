@@ -282,6 +282,29 @@ public class RedisUtils {
     }
 
     /**
+     * 追加到列表尾部，只保留最近写入的 maxSize 项。允许重复，保留已有键的有效期。
+     * <p>
+     * 在同一个 Redis 事务中执行 RPUSH 和 LTRIM。上限只对本次写入生效，
+     * 后续直接追加仍可超长。超时后重试可能写入重复记录。
+     *
+     * @param key     缓存的键值
+     * @param data    要追加的非空元素
+     * @param maxSize 最多保留的元素个数
+     * @throws IllegalArgumentException 元素为 null 或上限小于 1
+     */
+    public static <T> void appendAndTrimCacheList(final String key, final T data, final int maxSize) {
+        if (data == null || maxSize < 1) {
+            throw new IllegalArgumentException("列表元素不能为 null，保留条数必须大于 0");
+        }
+        RBatch batch = CLIENT.createBatch(BatchOptions.defaults()
+                .executionMode(BatchOptions.ExecutionMode.IN_MEMORY_ATOMIC));
+        RListAsync<T> list = batch.getList(key);
+        list.addAsync(data);
+        list.trimAsync(-maxSize, -1);
+        batch.execute();
+    }
+
+    /**
      * 注册List监听器
      * <p>
      * key 监听器需开启 `notify-keyspace-events` 等 redis 相关配置
