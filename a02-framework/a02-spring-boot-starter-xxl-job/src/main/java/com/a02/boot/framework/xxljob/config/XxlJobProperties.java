@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @author a02-boot
  */
 @Data
-@ConfigurationProperties(prefix = "a02.xxl.job", ignoreInvalidFields = true)
+@ConfigurationProperties(prefix = "a02.xxl.job")
 public class XxlJobProperties {
 
     /**
