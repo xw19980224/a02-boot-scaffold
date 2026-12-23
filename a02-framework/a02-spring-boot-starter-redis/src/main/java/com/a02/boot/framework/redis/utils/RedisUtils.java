@@ -427,6 +427,19 @@ public class RedisUtils {
     }
 
     /**
+     * 仅在 Hash 字段不存在时原子写入，保留已有 Hash 的过期时间。
+     *
+     * @param key   Redis 键
+     * @param hKey  Hash 字段
+     * @param value 待写入的值
+     * @return 本次新增字段返回 true，字段已存在返回 false
+     */
+    public static <T> boolean setCacheMapValueIfAbsent(final String key, final String hKey, final T value) {
+        RMap<String, T> rMap = CLIENT.getMap(key);
+        return rMap.fastPutIfAbsent(hKey, value);
+    }
+
+    /**
      * 获取Hash中的数据
      *
      * @param key  Redis键
