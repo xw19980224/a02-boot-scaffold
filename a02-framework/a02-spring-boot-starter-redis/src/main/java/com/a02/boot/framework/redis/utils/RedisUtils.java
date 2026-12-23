@@ -451,6 +451,20 @@ public class RedisUtils {
     }
 
     /**
+     * 仅当 Hash 字段的当前值与期望值编码后的字节相同时，原子地删除该字段。
+     * 例如清理已完成的任务时，每次分派使用不同的批次号，避免旧任务误删新批次。
+     *
+     * @param key           Redis 键
+     * @param hKey          Hash 字段
+     * @param expectedValue 期望值，不能为 null
+     * @return 本次删除成功返回 true，字段不存在或值不匹配返回 false
+     */
+    public static <T> boolean delCacheMapValueIfEquals(final String key, final String hKey, final T expectedValue) {
+        RMap<String, T> rMap = CLIENT.getMap(key);
+        return rMap.remove(hKey, expectedValue);
+    }
+
+    /**
      * 删除Hash中的数据
      *
      * @param key   Redis键
