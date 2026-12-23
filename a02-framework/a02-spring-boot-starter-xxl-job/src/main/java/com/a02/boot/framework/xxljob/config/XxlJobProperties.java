@@ -18,6 +18,11 @@ public class XxlJobProperties {
     private boolean enabled = true;
 
     /**
+     * 任务结束时是否发布 Spring JobLog 事件。默认关闭，开启前请检查任务参数、返回值及异常信息。
+     */
+    private boolean publishLogEvent;
+
+    /**
      * 任务调度中心的 accessToken，用于安全校验
      */
     private String accessToken;
