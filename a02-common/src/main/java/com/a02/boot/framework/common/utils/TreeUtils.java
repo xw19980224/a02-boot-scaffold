@@ -2,6 +2,7 @@ package com.a02.boot.framework.common.utils;
 
 import java.util.*;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -10,6 +11,61 @@ import java.util.function.Function;
 public final class TreeUtils {
 
     private TreeUtils() {
+    }
+
+    /**
+     * 将平铺数据映射为另一种节点（如 record），不向输入对象回写子节点。
+     * 父 ID 为空、缺失或指向自身时作为根。根和同级节点保持输入顺序。
+     * mapper 在子节点全部就绪后调用，应返回非空结果且不修改输入。
+     * 根列表和传给 mapper 的子列表只读，节点内其他字段由 mapper 负责复制。
+     *
+     * @throws IllegalArgumentException 节点 ID 为空、重复或存在多节点环
+     */
+    public static <T, K, R> List<R> mapTree(
+            Collection<T> rows, Function<T, K> idGetter, Function<T, K> parentIdGetter,
+            BiFunction<T, List<R>, R> mapper
+    ) {
+        Objects.requireNonNull(idGetter, "idGetter");
+        Objects.requireNonNull(parentIdGetter, "parentIdGetter");
+        Objects.requireNonNull(mapper, "mapper");
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+
+        // 仅在临时节点上挂接，避免多次构树共享可变的 children。
+        class Branch {
+            final T row;
+            final K id;
+            final K parent;
+            List<Branch> children;
+            R result;
+
+            Branch(T row) {
+                this.row = row;
+                this.id = idGetter.apply(row);
+                K parentId = parentIdGetter.apply(row);
+                this.parent = Objects.equals(id, parentId) ? null : parentId;
+            }
+        }
+
+        List<Branch> branches = rows.stream().map(Branch::new).toList();
+        List<Branch> roots = buildTree(branches, b -> b.id, b -> b.parent, (b, c) -> b.children = c);
+
+        // 按层收集后逆序生成，深树不占用递归调用栈。
+        List<Branch> order = new ArrayList<>(roots);
+        for (int i = 0; i < order.size(); i++) {
+            order.addAll(order.get(i).children);
+        }
+        if (order.size() != branches.size()) {
+            throw new IllegalArgumentException("cycle in parent IDs");
+        }
+        for (int i = order.size() - 1; i >= 0; i--) {
+            Branch b = order.get(i);
+            List<R> children = b.children.isEmpty() ? List.of()
+                    : b.children.stream().map(c -> c.result).toList();
+            b.result = Objects.requireNonNull(mapper.apply(b.row, children), "mapper result");
+        }
+        return roots.stream().map(b -> b.result).toList();
     }
 
     /**
