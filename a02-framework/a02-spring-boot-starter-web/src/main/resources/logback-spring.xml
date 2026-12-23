@@ -36,10 +36,11 @@
     <property name="A02_FILE_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%15.15thread] [%X{traceId:-}] %-40.40logger{39} : %m%n%wEx"/>
 
-    <!-- 输出到控制台 -->
+    <!-- 只调整控制台阈值，未配置时保持原有的 DEBUG 下限 -->
+    <springProperty name="A02_CONSOLE_THRESHOLD" source="logging.threshold.console" defaultValue="DEBUG"/>
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-            <level>debug</level>
+            <level>${A02_CONSOLE_THRESHOLD}</level>
         </filter>
         <encoder>
             <pattern>${A02_CONSOLE_PATTERN}</pattern>
