@@ -499,6 +499,20 @@ public class RedisUtils {
     }
 
     /**
+     * 原子地写入新值并返回旧值，例如交接一段时间内的计数。
+     * <p>
+     * 用 0 作为新值可避免分开读取、清零时覆盖两步之间的增量。
+     * 键不存在时返回 0 并创建该键。写入会移除原有过期时间。
+     *
+     * @param key   计数器键
+     * @param value 新值
+     * @return 写入前的值，键不存在时为 0
+     */
+    public static long getAndSetAtomicValue(String key, long value) {
+        return CLIENT.getAtomicLong(key).getAndSet(value);
+    }
+
+    /**
      * 递增原子值
      *
      * @param key Redis键
