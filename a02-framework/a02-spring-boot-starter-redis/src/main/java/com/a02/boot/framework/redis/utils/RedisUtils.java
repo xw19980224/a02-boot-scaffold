@@ -319,6 +319,25 @@ public class RedisUtils {
     }
 
     /**
+     * 从列表头部按写入顺序取出并删除最多 {@code limit} 个元素。
+     * 读取和删除在 Redis 端一次完成，适合多个消费者分批领取可丢弃的数据。
+     * 取出即删除，不提供消费确认或失败重投。仅需查看时请使用
+     * {@link #getCacheListRange(String, int, int)}。
+     *
+     * @param key   列表键
+     * @param limit 单次取出的数量上限，建议小批量读取
+     * @param <T>   列表元素类型
+     * @return 本次取出的元素，列表为空或键不存在时返回空列表
+     * @throws IllegalArgumentException 当 {@code limit} 小于等于零时
+     */
+    public static <T> List<T> pollCacheList(final String key, final int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("limit must be positive");
+        }
+        return CLIENT.<T>getQueue(key).poll(limit);
+    }
+
+    /**
      * 缓存Set
      *
      * @param key     缓存键值
