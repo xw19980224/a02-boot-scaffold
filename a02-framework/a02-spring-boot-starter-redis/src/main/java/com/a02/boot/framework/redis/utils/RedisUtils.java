@@ -212,6 +212,18 @@ public class RedisUtils {
     }
 
     /**
+     * 原子地取出并删除缓存对象，适用于只需领取一次的临时结果。
+     * 取出后即使业务处理失败，缓存也不会自动恢复。
+     *
+     * @param key 缓存键
+     * @param <T> 缓存对象类型
+     * @return 删除前的值，键不存在或已过期时返回 {@code null}
+     */
+    public static <T> T getAndDeleteCacheObject(final String key) {
+        return CLIENT.<T>getBucket(key).getAndDelete();
+    }
+
+    /**
      * 获得key剩余存活时间
      *
      * @param key 缓存键值
