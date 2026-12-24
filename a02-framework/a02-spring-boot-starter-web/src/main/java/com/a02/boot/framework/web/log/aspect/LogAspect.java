@@ -25,6 +25,7 @@ import org.slf4j.MDC;
 import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -119,10 +120,12 @@ public class LogAspect {
                 apiLog.setResponse(truncate(maskSensitiveJson(toJson(jsonResult)), MAX_CONTENT_LENGTH));
             }
 
+            // 只在判定业务状态时取出响应体，保留返回对象和原有日志格式。
+            Object body = jsonResult instanceof HttpEntity<?> entity ? entity.getBody() : jsonResult;
             if (e != null) {
                 apiLog.setStatus(1);
                 apiLog.setErrorMsg(truncate(ExceptionUtil.getMessage(e), MAX_CONTENT_LENGTH));
-            } else if (jsonResult instanceof ApiResponse<?> result
+            } else if (body instanceof ApiResponse<?> result
                     && result.getCode() >= 400 && result.getCode() < 600) {
                 // ApiResponse 沿用 HTTP 码语义。只记业务码，避免把响应正文复制到错误字段。
                 apiLog.setStatus(1);
