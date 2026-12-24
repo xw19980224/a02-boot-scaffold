@@ -2,19 +2,17 @@ package com.a02.boot.framework.common.utils;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonSerializationContext;
-import com.google.gson.JsonSerializer;
+import com.google.gson.JsonParser;
+import com.google.gson.TypeAdapter;
 import com.google.gson.reflect.TypeToken;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonWriter;
 
+import java.io.IOException;
 import java.lang.reflect.Type;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 /**
  * Gson 工具类
@@ -78,30 +76,29 @@ public final class GsonUtil {
     private static Gson createGson(boolean prettyPrinting) {
         GsonBuilder builder = new GsonBuilder()
                 .disableHtmlEscaping()
-                .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeTypeAdapter());
+                .registerTypeAdapter(LocalDateTime.class, new LocalDateTimeTypeAdapter().nullSafe());
         if (prettyPrinting) {
             builder.setPrettyPrinting();
         }
         return builder.create();
     }
 
-    private static final class LocalDateTimeTypeAdapter implements JsonSerializer<LocalDateTime>, JsonDeserializer<LocalDateTime> {
-
+    private static final class LocalDateTimeTypeAdapter extends TypeAdapter<LocalDateTime> {
         @Override
-        public JsonElement serialize(LocalDateTime src, Type typeOfSrc, JsonSerializationContext context) {
-            if (src == null) {
-                return JsonNull.INSTANCE;
-            }
-            return new JsonPrimitive(DATE_TIME_FORMATTER.format(src));
+        public void write(JsonWriter out, LocalDateTime value) throws IOException {
+            out.value(DATE_TIME_FORMATTER.format(value));
         }
 
         @Override
-        public LocalDateTime deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context)
-                throws JsonParseException {
-            if (json == null || json.isJsonNull()) {
-                return null;
+        public LocalDateTime read(JsonReader in) throws IOException {
+            String value = JsonParser.parseReader(in).getAsString();
+            try {
+                return LocalDateTime.parse(value, DATE_TIME_FORMATTER);
+            } catch (DateTimeParseException e) {
+                throw new DateTimeParseException(
+                        "Invalid LocalDateTime at " + in.getPreviousPath() + ", expected " + DEFAULT_DATE_FORMAT,
+                        value, e.getErrorIndex(), e);
             }
-            return LocalDateTime.parse(json.getAsString(), DATE_TIME_FORMATTER);
         }
     }
 }
