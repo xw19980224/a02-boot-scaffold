@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.util.ClassUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,18 @@ class WebLogResponseTest {
     void detach() {
         logger.detachAppender(logs);
         logs.stop();
+    }
+
+    @Test
+    void logsAnonymousSuccessWithoutSaToken() {
+        assertThat(ClassUtils.isPresent("cn.dev33.satoken.stp.StpUtil", LogAspect.class.getClassLoader())).isFalse();
+
+        ApiResponse<Void> result = ApiResponse.success();
+        assertThat(endpoint.noBody(result)).isSameAs(result);
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isZero();
+            assertThat(event.getOperator()).isNull();
+        });
     }
 
     @Test

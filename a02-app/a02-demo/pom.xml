@@ -28,6 +28,13 @@
         <dependency>
             <groupId>com.a02.boot</groupId>
             <artifactId>a02-spring-boot-starter-web</artifactId>
+            <!-- 示例服务不接入鉴权，验证 @WebLog 可以独立使用 -->
+            <exclusions>
+                <exclusion>
+                    <groupId>cn.dev33</groupId>
+                    <artifactId>sa-token-core</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- SpringDoc OpenAPI（Web Starter 中是 optional，需要时由应用显式引入） -->
