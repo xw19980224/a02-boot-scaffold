@@ -99,7 +99,47 @@ class WebLogResponseTest {
         assertThat(logs.list).singleElement().extracting(ILoggingEvent::getLevel).isEqualTo(Level.ERROR);
     }
 
+    @Test
+    void unreadableResponseStillPublishesTheBusinessFailure() {
+        var conflict = ApiResponse.restResult(new UnavailableDetails(), 409, "订单已变更");
+        assertThat(endpoint.withBody(conflict)).isSameAs(conflict);
+
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(1);
+            assertThat(event.getErrorMsg()).isEqualTo("ApiResponse code=409");
+            assertThat(event.getResponse()).isEqualTo("\"[序列化失败]\"");
+        });
+    }
+
+    @Test
+    void unreadableArgumentDoesNotHideTheSuccessfulResponse() {
+        assertThat(endpoint.save(new UnavailableDetails())).isEqualTo(42);
+
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isZero();
+            assertThat(event.getRequest()).isEqualTo("\"[序列化失败]\"");
+            assertThat(event.getResponse()).isEqualTo("42");
+        });
+    }
+
+    // 模拟在方法返回后已不可读取的延迟加载属性。
+    static class UnavailableDetails {
+        public String getDetails() {
+            throw new IllegalStateException("details unavailable");
+        }
+
+        @Override
+        public String toString() {
+            return getDetails();
+        }
+    }
+
     static class Endpoint {
+        @WebLog
+        public int save(UnavailableDetails details) {
+            return 42;
+        }
+
         @WebLog(isSaveRequestData = false, isSaveResponseData = false)
         public Object noBody(Object result) {
             return result;
