@@ -18,6 +18,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.ResponseEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -77,12 +79,40 @@ class WebLogResponseTest {
     }
 
     @Test
+    void httpOkDoesNotHideBusinessFailureWhenResponseLoggingIsOff() {
+        var result = ResponseEntity.ok().header("X-Order", "42").body(ApiResponse.failed(409, "order-42"));
+        assertThat(endpoint.noBody(result)).isSameAs(result);
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(1);
+            assertThat(event.getResponse()).isEmpty();
+            assertThat(event.getErrorMsg()).isEqualTo("ApiResponse code=409");
+        });
+        assertThat(logs.list).singleElement().satisfies(entry -> {
+            assertThat(entry.getLevel()).isEqualTo(Level.WARN);
+            assertThat(entry.getFormattedMessage()).contains("code=409").doesNotContain("order-42");
+        });
+    }
+
+    @Test
+    void keepsTheHttpEntityWhenRecordingItsBusinessFailure() {
+        var result = new HttpEntity<>(ApiResponse.failed(503, "retry-later"));
+        assertThat(endpoint.withBody(result)).isSameAs(result);
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(1);
+            assertThat(event.getErrorMsg()).isEqualTo("ApiResponse code=503");
+            assertThat(event.getResponse()).contains("\"body\"", "retry-later");
+        });
+    }
+
+    @Test
     void ignoresCustomCodesUnrelatedObjectsAndNull() {
         for (Object value : new Object[]{ApiResponse.success(), ApiResponse.restResult(null, 399, "redirect"),
-                ApiResponse.restResult(null, 600, "custom"), Map.of("code", 500), null}) {
+                ApiResponse.restResult(null, 600, "custom"), Map.of("code", 500), null,
+                ResponseEntity.ok(ApiResponse.success()), ResponseEntity.ok(Map.of("code", 500)),
+                ResponseEntity.ok().build()}) {
             assertThat(endpoint.noBody(value)).isSameAs(value);
         }
-        assertThat(events).hasSize(5).allSatisfy(event -> {
+        assertThat(events).hasSize(8).allSatisfy(event -> {
             assertThat(event.getStatus()).isZero();
             assertThat(event.getErrorMsg()).isNull();
         });
