@@ -33,6 +33,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
 
 import static com.a02.boot.framework.common.constants.CommonConstants.TRACE_ID_HEADER;
 
@@ -115,6 +117,40 @@ public class LogAspect {
                 apiLog.setRequest(formatParams(joinPoint, webLog.excludeParamNames()));
             }
 
+            Long startedAt = START_TIME.get();
+            apiLog.setStartTime(startedAt != null ? startedAt : System.currentTimeMillis());
+            if (jsonResult instanceof CompletionStage<?> stage) {
+                // 仅携带已提取的日志字段和注解，不把请求或 JoinPoint 带到完成线程。
+                stage.whenComplete((value, failure) -> completeAsync(apiLog, webLog, value, failure));
+            } else {
+                finishLog(apiLog, webLog, jsonResult, e);
+            }
+        } catch (Exception ex) {
+            log.error("操作日志记录异常：", ex);
+        } finally {
+            START_TIME.remove();
+        }
+    }
+
+    private void completeAsync(ApiLog apiLog, WebLog webLog, Object value, Throwable failure) {
+        String previous = MDC.get(CommonConstants.TRACE_ID);
+        try {
+            MDC.put(CommonConstants.TRACE_ID, apiLog.getTraceId());
+            if (failure instanceof CompletionException && failure.getCause() != null) {
+                failure = failure.getCause();
+            }
+            finishLog(apiLog, webLog, value, failure);
+        } finally {
+            if (previous == null) {
+                MDC.remove(CommonConstants.TRACE_ID);
+            } else {
+                MDC.put(CommonConstants.TRACE_ID, previous);
+            }
+        }
+    }
+
+    private void finishLog(ApiLog apiLog, WebLog webLog, Object jsonResult, Throwable e) {
+        try {
             if (webLog.isSaveResponseData() && jsonResult != null) {
                 apiLog.setResponse(truncate(maskSensitiveJson(toJson(jsonResult)), MAX_CONTENT_LENGTH));
             }
@@ -129,12 +165,9 @@ public class LogAspect {
                 apiLog.setErrorMsg("ApiResponse code=" + result.getCode());
             }
 
-            Long startedAt = START_TIME.get();
-            long startTime = startedAt != null ? startedAt : System.currentTimeMillis();
             long endTime = System.currentTimeMillis();
-            apiLog.setStartTime(startTime);
             apiLog.setEndTime(endTime);
-            apiLog.setCostTime(endTime - startTime);
+            apiLog.setCostTime(endTime - apiLog.getStartTime());
 
             // key=value 结构，便于 grep 与日志采集器解析；traceId 由日志 pattern 从 MDC 输出
             String operator = apiLog.getOperator() == null ? "-" : apiLog.getOperator().toString();
@@ -158,8 +191,6 @@ public class LogAspect {
 
         } catch (Exception ex) {
             log.error("操作日志记录异常：", ex);
-        } finally {
-            START_TIME.remove();
         }
     }
 
