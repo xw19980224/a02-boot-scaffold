@@ -3,6 +3,8 @@ package com.a02.boot.framework.core.validation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.util.regex.Pattern;
 
 /**
@@ -37,18 +39,43 @@ public class IdCardValidator implements ConstraintValidator<IdCard, String> {
         }
 
         if (value.length() == 15) {
-            return PATTERN_15.matcher(value).matches();
+            if (!PATTERN_15.matcher(value).matches()) {
+                return false;
+            }
+            // 15 位身份证年份固定为 19xx，按真实公历校验（如拒绝 1900-02-29、1999-02-30）
+            return isValidBirthDate(
+                    1900 + Integer.parseInt(value, 6, 8, 10),
+                    Integer.parseInt(value, 8, 10, 10),
+                    Integer.parseInt(value, 10, 12, 10)
+            );
         }
 
         if (value.length() == 18) {
             if (!PATTERN_18.matcher(value).matches()) {
                 return false;
             }
+            boolean validDate = isValidBirthDate(
+                    Integer.parseInt(value, 6, 10, 10),
+                    Integer.parseInt(value, 10, 12, 10),
+                    Integer.parseInt(value, 12, 14, 10)
+            );
             // 校验码验证
-            return validateCheckCode(value);
+            return validDate && validateCheckCode(value);
         }
 
         return false;
+    }
+
+    /**
+     * 校验出生日期是否为真实存在的公历日期（自动处理大小月与闰年规则）
+     */
+    private boolean isValidBirthDate(int year, int month, int day) {
+        try {
+            LocalDate.of(year, month, day);
+            return true;
+        } catch (DateTimeException e) {
+            return false;
+        }
     }
 
     /**
