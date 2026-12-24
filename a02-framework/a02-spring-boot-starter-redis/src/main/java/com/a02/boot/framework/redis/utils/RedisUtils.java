@@ -331,6 +331,23 @@ public class RedisUtils {
     }
 
     /**
+     * 批量加入 Set 成员，返回本次实际新增的数量。
+     * 已有成员不计入，同一批次中重复的成员只计一次。
+     *
+     * @param key     缓存键值
+     * @param members 待加入的成员，传入 null 或空集合时返回 0
+     * @param <T>     成员类型
+     * @return 本次新增的成员数
+     */
+    public static <T> int addCacheSetMembers(final String key, final Collection<T> members) {
+        if (members == null || members.isEmpty()) {
+            return 0;
+        }
+        RSet<T> rSet = CLIENT.getSet(key);
+        return rSet.addAllCounted(members);
+    }
+
+    /**
      * 追加缓存Set数据
      *
      * @param key  缓存的键值
