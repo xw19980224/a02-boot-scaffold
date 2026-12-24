@@ -55,9 +55,10 @@ A02 Boot 是基于 Spring Boot 3.5.8 二次开发的多模块脚手架：
 
 - `a02-common`：通用响应、枚举、实体、工具类
 - `a02-framework`：11 个 starter，覆盖 Web、校验、Sa-Token、MyBatis-Plus、Redis、幂等/限流、XXL-Job、RabbitMQ、社交登录、脱敏、链路
+- `a02-module`：业务模块聚合层，包含不依赖 Spring 的运费试算示例
 - `a02-app`：`a02-admin:8080`、`a02-event:8081`、`a02-portal:8082`、`a02-demo:8083`
 
-现状：能构建，`a02-demo` 不连数据库即可启动；但 Kafka/Crypto 只有骨架，`a02-module` 还是空的，测试和文档也不完整。这些都在等你来改。
+现状：能构建，`a02-demo` 不连数据库即可启动。Kafka/Crypto 只有骨架，测试和文档也不完整。这些都在等你来改。
 
 ## 先跑起来
 
@@ -82,6 +83,26 @@ Swagger：<http://localhost:8083/swagger-ui.html>
 ```bash
 mvn -B -ntp clean verify
 ```
+
+## 接入第一个业务模块
+
+以 `a02-module-shipping` 为例，启动上面的 `a02-demo` 后即可试算，无需数据库或 Redis。
+
+```bash
+curl -X POST http://localhost:8083/demo/shipping/quote \
+  -H 'Content-Type: application/json' -d '{"weightKg":1.001}'
+```
+
+示例按首公斤 800 分、续重每公斤 200 分计费，不足一公斤向上取整。1.001 公斤的响应中
+`code=200`，`data` 为 `{"billableKg":2,"feeFen":1000}`。把重量改为 0，HTTP 状态仍为 200，
+响应体的 `code` 为 400。单件重量须大于 0 且不超过 30 公斤，试算不生成订单。
+
+接入自己的模块时可以沿着这三处查看：
+
+1. 在 `a02-module/pom.xml` 聚合子模块，在 `a02-dependencies/pom.xml` 统一管理版本。
+2. 子模块内的 `ShippingCalculator` 只处理业务规则，可单独执行 `mvn -pl :a02-module-shipping -am test`。
+3. `a02-demo` 显式依赖该模块，由 `DemoApplication` 用 `@Import` 注册计算器，无需扩大组件扫描范围。
+   `ShippingQuoteController` 负责校验入参和封装 `ApiResponse`，其余应用无需引入该模块。
 
 ## License
 
