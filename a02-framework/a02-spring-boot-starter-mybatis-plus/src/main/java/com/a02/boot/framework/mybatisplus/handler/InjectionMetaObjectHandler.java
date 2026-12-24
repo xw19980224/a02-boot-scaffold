@@ -7,6 +7,7 @@ import com.a02.boot.framework.sa.helper.LoginHelper;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.reflection.MetaObject;
+import org.springframework.util.ClassUtils;
 
 import java.time.LocalDateTime;
 
@@ -23,6 +24,10 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
      * 无法解析登录用户时使用的操作人
      */
     private static final String DEFAULT_OPERATOR = "system";
+
+    // 纯数据服务可排除 Sa-Token starter，缺失类时不能直接调用 LoginHelper。
+    private static final boolean HAS_LOGIN_HELPER = ClassUtils.isPresent(
+            "com.a02.boot.framework.sa.helper.LoginHelper", InjectionMetaObjectHandler.class.getClassLoader());
 
     @Override
     public void insertFill(MetaObject metaObject) {
@@ -80,10 +85,13 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
     }
 
     private LoginUser getLoginUser() {
+        if (!HAS_LOGIN_HELPER) {
+            return null;
+        }
         try {
             return LoginHelper.getLoginUser();
         } catch (Exception e) {
-            // 未接入 Sa-Token 的纯 MyBatis-Plus 应用不应因为审计字段而启动/写入失败
+            // 已接入 Sa-Token，但后台任务等场景可能没有请求上下文。
             return null;
         }
     }
