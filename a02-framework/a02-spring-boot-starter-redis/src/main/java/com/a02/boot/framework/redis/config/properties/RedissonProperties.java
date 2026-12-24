@@ -79,6 +79,11 @@ public class RedissonProperties {
          */
         private Integer subscriptionConnectionPoolSize;
 
+        /**
+         * 发布和订阅连接池最小空闲连接数
+         */
+        private Integer subscriptionConnectionMinimumIdleSize;
+
     }
 
     /**
@@ -127,6 +132,11 @@ public class RedissonProperties {
          * 发布和订阅连接池大小
          */
         private Integer subscriptionConnectionPoolSize;
+
+        /**
+         * 发布和订阅连接池最小空闲连接数
+         */
+        private Integer subscriptionConnectionMinimumIdleSize;
 
         /**
          * 读取模式

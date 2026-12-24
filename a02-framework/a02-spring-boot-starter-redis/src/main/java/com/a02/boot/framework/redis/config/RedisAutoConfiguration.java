@@ -78,6 +78,7 @@ public class RedisAutoConfiguration {
                 mapper.from(single::getClientName).to(server::setClientName);
                 mapper.from(single::getIdleConnectionTimeout).to(server::setIdleConnectionTimeout);
                 mapper.from(single::getSubscriptionConnectionPoolSize).to(server::setSubscriptionConnectionPoolSize);
+                mapper.from(single::getSubscriptionConnectionMinimumIdleSize).to(server::setSubscriptionConnectionMinimumIdleSize);
                 mapper.from(single::getConnectionMinimumIdleSize).to(server::setConnectionMinimumIdleSize);
                 mapper.from(single::getConnectionPoolSize).to(server::setConnectionPoolSize);
             }
@@ -88,6 +89,7 @@ public class RedisAutoConfiguration {
                 mapper.from(cluster::getClientName).to(server::setClientName);
                 mapper.from(cluster::getIdleConnectionTimeout).to(server::setIdleConnectionTimeout);
                 mapper.from(cluster::getSubscriptionConnectionPoolSize).to(server::setSubscriptionConnectionPoolSize);
+                mapper.from(cluster::getSubscriptionConnectionMinimumIdleSize).to(server::setSubscriptionConnectionMinimumIdleSize);
                 mapper.from(cluster::getMasterConnectionMinimumIdleSize).to(server::setMasterConnectionMinimumIdleSize);
                 mapper.from(cluster::getMasterConnectionPoolSize).to(server::setMasterConnectionPoolSize);
                 mapper.from(cluster::getSlaveConnectionMinimumIdleSize).to(server::setSlaveConnectionMinimumIdleSize);
