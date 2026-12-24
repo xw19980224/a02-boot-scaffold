@@ -24,6 +24,7 @@ import org.springframework.context.annotation.Bean;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.TimeZone;
+import java.util.regex.Pattern;
 
 /**
  * Redis 自动配置（基于 Spring Data Redis）
@@ -55,6 +56,9 @@ public class RedisAutoConfiguration {
                                     .allowIfSubType("com.a02.boot.")
                                     .allowIfSubType("java.util.")
                                     .allowIfSubType("java.time.")
+                                    // 只匹配编码器写出的数字类型全名，避免放开整个包。
+                                    .allowIfSubType(Pattern.compile("java\\.lang\\.(Byte|Short|Long|Float)"))
+                                    .allowIfSubType(Pattern.compile("java\\.math\\.(BigInteger|BigDecimal)"))
                                     .build(),
                             ObjectMapper.DefaultTyping.NON_FINAL,
                             JsonTypeInfo.As.PROPERTY)
