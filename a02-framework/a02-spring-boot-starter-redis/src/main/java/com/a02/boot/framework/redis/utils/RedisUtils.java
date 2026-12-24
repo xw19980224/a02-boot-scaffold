@@ -367,6 +367,45 @@ public class RedisUtils {
     }
 
     /**
+     * 在 Redis 端统计多个 Set 的共同成员数，不返回成员内容。
+     * 需要 Redis 7.0+，集群中所有键必须位于同一槽。
+     * 计数沿用 Redisson 的 int 范围。
+     *
+     * @param key       第一个集合的键
+     * @param otherKeys 至少一个其他集合的键
+     * @return 交集大小，任一集合不存在时为 0
+     * @throws IllegalArgumentException 缺少其他集合或键为 null
+     */
+    public static int countCacheSetIntersection(final String key, final String... otherKeys) {
+        return countCacheSetIntersection(key, 0, otherKeys);
+    }
+
+    /**
+     * 限制交集计数，例如只判断有无共同成员时传入 1。
+     * 需要 Redis 7.0+，集群中所有键必须位于同一槽。
+     *
+     * @param key       第一个集合的键
+     * @param limit     达到此值即停止计数，0 表示不限
+     * @param otherKeys 至少一个其他集合的键
+     * @return 交集大小与正数上限中的较小值，未设上限时返回完整计数
+     * @throws IllegalArgumentException 上限为负、缺少其他集合或键为 null
+     */
+    public static int countCacheSetIntersection(final String key, final int limit, final String... otherKeys) {
+        if (limit < 0) {
+            throw new IllegalArgumentException("limit must be non-negative");
+        }
+        if (key == null || otherKeys == null || otherKeys.length == 0) {
+            throw new IllegalArgumentException("at least two set keys are required");
+        }
+        for (String otherKey : otherKeys) {
+            if (otherKey == null) {
+                throw new IllegalArgumentException("set key must not be null");
+            }
+        }
+        return CLIENT.getSet(key).countIntersection(limit, otherKeys);
+    }
+
+    /**
      * 缓存Map
      *
      * @param key     缓存的键值
