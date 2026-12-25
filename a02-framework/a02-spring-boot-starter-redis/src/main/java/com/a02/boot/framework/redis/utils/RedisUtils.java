@@ -571,7 +571,10 @@ public class RedisUtils {
      * @return 是否存在
      */
     public static Boolean hasKey(String key) {
-        RKeys rKeys = CLIENT.getKeys();
-        return rKeys.countExists(key) > 0;
+        // RBucket 构造时会提前拒绝 null，保留原有 NameMapper 处理空引用的机会。
+        if (key == null) {
+            return CLIENT.getKeys().countExists(key) > 0;
+        }
+        return isExistsObject(key);
     }
 }
