@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -364,6 +365,29 @@ public class RedisUtils {
     public static <T> Set<T> getCacheSet(final String key) {
         RSet<T> rSet = CLIENT.getSet(key);
         return rSet.readAll();
+    }
+
+    /**
+     * 分批读取 Set 成员，首次满足条件后停止请求后续批次。
+     * <p>
+     * COUNT 只是提示值。扫描不保证顺序或快照，可能重复返回成员，
+     * 请使用无副作用的条件。无匹配时需遍历整个集合，可能增加网络往返。
+     *
+     * @param key       缓存的键值
+     * @param count     每次扫描的建议数量，必须大于 0
+     * @param predicate 对解码后的成员进行判断
+     * @return 是否找到满足条件的成员，键不存在时返回 false
+     * @throws IllegalArgumentException 如果 count 不为正数
+     * @throws NullPointerException 如果 predicate 为 null
+     */
+    public static <T> boolean anyMatchCacheSet(final String key, int count, Predicate<? super T> predicate) {
+        if (count <= 0) {
+            throw new IllegalArgumentException("count must be positive");
+        }
+        RSet<T> rSet = CLIENT.getSet(key);
+        try (Stream<T> members = rSet.stream(count)) {
+            return members.anyMatch(predicate);
+        }
     }
 
     /**
