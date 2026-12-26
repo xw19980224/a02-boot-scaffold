@@ -46,7 +46,22 @@ class ContainerElementValidationTest {
         class Request {
             Map<String, @Flag({"0", "1"}) Integer> flags = Map.of("start", 0, "end", 2);
         }
-        assertEquals("end", element(VALIDATOR.validate(new Request()), Flag.class).getKey());
+        var errors = VALIDATOR.validate(new Request());
+        assertEquals("end", element(errors, Flag.class).getKey());
+        assertEquals("状态值不在允许范围 [0, 1] 内", errors.iterator().next().getMessage());
+    }
+
+    @Test
+    void preservesCustomFlagMessageAndAcceptsNull() {
+        class Request {
+            @Flag(value = {"-1", "2"}, message = "请选择订单状态")
+            Integer status;
+        }
+        assertTrue(VALIDATOR.validateValue(Request.class, "status", null).isEmpty());
+        assertTrue(VALIDATOR.validateValue(Request.class, "status", -1).isEmpty());
+        var errors = VALIDATOR.validateValue(Request.class, "status", 0);
+        assertEquals(1, errors.size());
+        assertEquals("请选择订单状态", errors.iterator().next().getMessage());
     }
 
     @Test

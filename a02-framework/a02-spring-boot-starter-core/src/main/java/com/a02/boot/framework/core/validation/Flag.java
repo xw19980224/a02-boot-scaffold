@@ -15,7 +15,7 @@ import java.lang.annotation.*;
 public @interface Flag {
     String[] value() default {};
 
-    String message() default "flag is not found";
+    String message() default "状态值不在允许范围 {value} 内";
 
     Class<?>[] groups() default {};
 
