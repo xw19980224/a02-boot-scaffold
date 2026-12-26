@@ -380,6 +380,29 @@ public class RedisUtils {
     }
 
     /**
+     * 分批写入同一个 Redis Hash，保留未指定的字段。
+     * <p>
+     * 批次之间可见中间结果，后续批次失败时不会回滚已写入的字段。
+     * 需要一次写入时使用 {@link #setCacheMap(String, Map)}。
+     *
+     * @param key       缓存的键
+     * @param dataMap   待写入的字段和值，为 null 或空时不写入
+     * @param batchSize 每批最多写入的字段数，不限制字节数
+     * @param <T>       字段值类型
+     * @throws IllegalArgumentException 当 batchSize 小于 1 时
+     */
+    public static <T> void setCacheMap(final String key, final Map<String, T> dataMap, final int batchSize) {
+        if (batchSize < 1) {
+            throw new IllegalArgumentException("batchSize 必须大于 0");
+        }
+        if (dataMap == null || dataMap.isEmpty()) {
+            return;
+        }
+        RMap<String, T> rMap = CLIENT.getMap(key);
+        rMap.putAll(dataMap, batchSize);
+    }
+
+    /**
      * 注册Map监听器
      * <p>
      * key 监听器需开启 `notify-keyspace-events` 等 redis 相关配置
