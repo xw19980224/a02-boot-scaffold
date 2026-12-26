@@ -13,6 +13,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -112,6 +113,40 @@ class AsyncIdempotentTest {
         for (var cause : List.of(new CancellationException(), new TimeoutException())) {
             owner.set(null);
             service.result = CompletableFuture.failedFuture(new CompletionException(cause));
+            proxy.submit();
+            assertConflict();
+        }
+    }
+
+    @Test
+    void executionWrapperCannotTurnCancellationOrTimeoutIntoARetry() {
+        // Future.get() 抛出的 ExecutionException 可能被异步适配器再次包装。
+        for (var cause : List.of(new CancellationException(), new TimeoutException())) {
+            owner.set(null);
+            var failure = new CompletionException(new ExecutionException(new CompletionException(cause)));
+            service.result = CompletableFuture.failedFuture(failure);
+            assertSame(service.result, proxy.submit());
+            assertConflict();
+        }
+    }
+
+    @Test
+    void executionWrapperStillAllowsRetryAfterBusinessFailure() {
+        service.result = CompletableFuture.failedFuture(new ExecutionException(new IllegalArgumentException()));
+        proxy.submit();
+        service.result = CompletableFuture.completedFuture("ok");
+        assertSame(service.result, proxy.submit());
+    }
+
+    @Test
+    void keepsLockForMissingOrExcessivelyNestedCauses() {
+        Throwable nested = new IllegalStateException();
+        for (int i = 0; i < 32; i++) {
+            nested = new CompletionException(nested);
+        }
+        for (var cause : List.of(new ExecutionException((Throwable) null), nested)) {
+            owner.set(null);
+            service.result = CompletableFuture.failedFuture(cause);
             proxy.submit();
             assertConflict();
         }

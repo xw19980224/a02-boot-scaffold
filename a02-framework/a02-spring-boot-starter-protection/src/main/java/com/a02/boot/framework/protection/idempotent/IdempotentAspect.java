@@ -45,6 +45,7 @@ import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -55,6 +56,7 @@ import java.util.concurrent.TimeoutException;
 public class IdempotentAspect {
 
     private static final int MAX_LOG_PARAM_LENGTH = 512;
+    private static final int MAX_ASYNC_WRAPPERS = 16;
     private static final Set<String> SENSITIVE_KEYS = Set.of(
             "password", "pwd", "secret", "token", "credential", "authorization",
             "apikey", "api_key", "accesskey", "access_key", "privatekey", "private_key"
@@ -142,7 +144,12 @@ public class IdempotentAspect {
         try {
             // 只观察结果，不替换原 Stage，也不把请求对象带到完成线程。
             stage.whenComplete((ignored, failure) -> {
-                while (failure instanceof CompletionException && failure.getCause() != null) {
+                // Future.get() 和 join() 可能嵌套包装同一次取消或超时。原因不明时保留锁。
+                int depth = 0;
+                while (failure instanceof CompletionException || failure instanceof ExecutionException) {
+                    if (++depth > MAX_ASYNC_WRAPPERS) {
+                        return;
+                    }
                     failure = failure.getCause();
                 }
                 if (failure != null && !(failure instanceof CancellationException)
