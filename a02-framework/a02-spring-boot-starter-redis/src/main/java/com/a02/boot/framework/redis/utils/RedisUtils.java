@@ -258,7 +258,26 @@ public class RedisUtils {
     }
 
     /**
-     * 缓存List数据
+     * 用一次 Redis RENAME 将已构建好的单键快照原子发布到正式键。
+     * <p>
+     * 每批使用独立的临时键，数据写完后再发布。成功后临时键消失，正式键的内容和
+     * 过期时间均由临时键替换。临时键不存在时命令报错，正式键不变。
+     * 集群中两键必须同槽，例如 {@code {catalog}:tmp:42} 和 {@code {catalog}:live}。
+     *
+     * @param stagingKey 已写入数据的临时键
+     * @param liveKey    供读取的正式键
+     * @throws IllegalArgumentException 键名为空白或相同
+     */
+    public static void publishCacheSnapshot(final String stagingKey, final String liveKey) {
+        if (stagingKey == null || stagingKey.isBlank() || liveKey == null || liveKey.isBlank()
+                || stagingKey.equals(liveKey)) {
+            throw new IllegalArgumentException("发布快照需要两个非空且不同的键名");
+        }
+        CLIENT.getKeys().rename(stagingKey, liveKey);
+    }
+
+    /**
+     * 缓存List数据（追加，整批替换可配合 {@link #publishCacheSnapshot}）
      *
      * @param key      缓存的键值
      * @param dataList 待缓存的List数据
@@ -319,7 +338,7 @@ public class RedisUtils {
     }
 
     /**
-     * 缓存Set
+     * 缓存Set（合并，整批替换可配合 {@link #publishCacheSnapshot}）
      *
      * @param key     缓存键值
      * @param dataSet 缓存的数据
@@ -367,7 +386,7 @@ public class RedisUtils {
     }
 
     /**
-     * 缓存Map
+     * 缓存Map（合并，整批替换可配合 {@link #publishCacheSnapshot}）
      *
      * @param key     缓存的键值
      * @param dataMap 缓存的数据
