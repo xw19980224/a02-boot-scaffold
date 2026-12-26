@@ -6,6 +6,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -28,14 +29,18 @@ public class RabbitMQAutoConfiguration {
     }
 
     /**
-     * RabbitTemplate 配置
+     * 创建默认发送模板。各监听器可分别指定转换器，没有唯一候选时保留模板自身的默认值。
+     *
+     * @param connectionFactory RabbitMQ 连接工厂
+     * @param messageConverter 供 Spring 选择发送端转换器的提供者
+     * @return 用于发送消息的模板
      */
     @Bean
     @ConditionalOnMissingBean
     public RabbitTemplate rabbitTemplate(ConnectionFactory connectionFactory,
-                                         MessageConverter messageConverter) {
+                                         ObjectProvider<MessageConverter> messageConverter) {
         RabbitTemplate rabbitTemplate = new RabbitTemplate(connectionFactory);
-        rabbitTemplate.setMessageConverter(messageConverter);
+        messageConverter.ifUnique(rabbitTemplate::setMessageConverter);
         return rabbitTemplate;
     }
 
