@@ -42,6 +42,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 幂等性切面（使用随机 Token 占锁 + 原子比对 Lua 释放，避免超时后误删其他请求的锁）。
@@ -51,6 +56,7 @@ import java.util.UUID;
 public class IdempotentAspect {
 
     private static final int MAX_LOG_PARAM_LENGTH = 512;
+    private static final int MAX_ASYNC_WRAPPERS = 16;
     private static final Set<String> SENSITIVE_KEYS = Set.of(
             "password", "pwd", "secret", "token", "credential", "authorization",
             "apikey", "api_key", "accesskey", "access_key", "privatekey", "private_key"
@@ -121,11 +127,39 @@ public class IdempotentAspect {
             logEvent(true, joinPoint, idempotent, key);
         }
 
+        Object result;
         try {
-            return joinPoint.proceed();
+            result = joinPoint.proceed();
         } catch (Throwable e) {
             releaseLockSafely(key, lockToken, e);
             throw e;
+        }
+        if (idempotent.releaseOnAsyncFailure() && result instanceof CompletionStage<?> stage) {
+            observeFailure(stage, key, lockToken);
+        }
+        return result;
+    }
+
+    private void observeFailure(CompletionStage<?> stage, String key, String lockToken) {
+        try {
+            // 只观察结果，不替换原 Stage，也不把请求对象带到完成线程。
+            stage.whenComplete((ignored, failure) -> {
+                // Future.get() 和 join() 可能嵌套包装同一次取消或超时。原因不明时保留锁。
+                int depth = 0;
+                while (failure instanceof CompletionException || failure instanceof ExecutionException) {
+                    if (++depth > MAX_ASYNC_WRAPPERS) {
+                        return;
+                    }
+                    failure = failure.getCause();
+                }
+                if (failure != null && !(failure instanceof CancellationException)
+                        && !(failure instanceof TimeoutException)) {
+                    releaseLockSafely(key, lockToken, failure);
+                }
+            });
+        } catch (RuntimeException ex) {
+            // 自定义 Stage 可能拒绝注册回调，业务已经启动，仍应返回原结果并让锁自然过期。
+            log.warn("[幂等释放] 无法监听异步结果，保留幂等锁至过期", ex);
         }
     }
 
@@ -141,8 +175,9 @@ public class IdempotentAspect {
 
     private void releaseLockSafely(String key, String lockToken, Throwable businessError) {
         try {
-            stringRedisTemplate.execute(UNLOCK_SCRIPT, Collections.singletonList(key), lockToken);
-            log.debug("[幂等释放] 业务异常，已按持有者 Token 释放幂等锁 | Key: {} | 异常: {}", key, businessError.getMessage());
+            Long removed = stringRedisTemplate.execute(UNLOCK_SCRIPT, Collections.singletonList(key), lockToken);
+            log.debug("[幂等释放] 业务异常，按持有者 Token 删除的键数: {} | Key: {} | 异常: {}",
+                    removed, key, businessError.getMessage());
         } catch (RuntimeException releaseEx) {
             log.warn("[幂等释放失败] 业务异常后释放幂等锁失败（保留原始业务异常）| Key: {} | 错误: {}", key, releaseEx.getMessage());
         }
