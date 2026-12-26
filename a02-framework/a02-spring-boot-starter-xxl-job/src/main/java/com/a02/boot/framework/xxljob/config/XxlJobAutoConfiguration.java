@@ -19,8 +19,13 @@ import org.springframework.context.annotation.Import;
 @AutoConfiguration
 @EnableConfigurationProperties(XxlJobProperties.class)
 @ConditionalOnProperty(prefix = "a02.xxl.job", name = "enabled", havingValue = "true", matchIfMissing = true)
-@Import(XxlJobLogAspect.class)
 public class XxlJobAutoConfiguration {
+
+    // 单独判断切面，保留默认导入时的 Bean 名，也不影响执行器的创建。
+    @ConditionalOnMissingBean(XxlJobLogAspect.class)
+    @Import(XxlJobLogAspect.class)
+    static class JobLogConfiguration {
+    }
 
     /**
      * 创建 XXL-Job 执行器
