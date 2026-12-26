@@ -1,6 +1,8 @@
 package com.a02.boot.framework.core.validation;
 
 import jakarta.validation.Validation;
+import jakarta.validation.constraints.Size;
+import org.hibernate.validator.constraints.CodePointLength;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -35,6 +37,29 @@ public class ChineseValidatorTest {
             assertTrue(beanValidator.validateValue(Entry.class, "name", "王䶮𠮷").isEmpty());
             assertFalse(beanValidator.validateValue(Entry.class, "name", "王A").isEmpty());
         }
+    }
+
+    @Test
+    void limitsHanNamesByCodePointIncludingSupplementaryCharacters() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertTrue(validator.validateValue(Limits.class, "bySize", "吉野").isEmpty());
+            assertFalse(validator.validateValue(Limits.class, "bySize", "𠮷野").isEmpty());
+            assertTrue(validator.validateValue(Limits.class, "byCodePoint", "𠮷野").isEmpty());
+            assertTrue(validator.validateValue(Limits.class, "byCodePoint", "𠮷𠮷").isEmpty());
+            assertFalse(validator.validateValue(Limits.class, "byCodePoint", "𠮷野山").isEmpty());
+            assertFalse(validator.validateValue(Limits.class, "byCodePoint", "𠮷A").isEmpty());
+        }
+    }
+
+    private static class Limits {
+        @Chinese
+        @Size(max = 2)
+        String bySize;
+
+        @Chinese
+        @CodePointLength(max = 2)
+        String byCodePoint;
     }
 
     private static class Entry {
