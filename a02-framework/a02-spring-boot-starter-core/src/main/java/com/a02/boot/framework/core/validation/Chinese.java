@@ -6,10 +6,15 @@ import jakarta.validation.Payload;
 import java.lang.annotation.*;
 
 /**
- * 中文校验注解
- * <p>
- * 校验字符串是否只包含中文字符
- * </p>
+ * 只允许当前 JDK 识别的汉字。允许 null 和空串，必填时另加 {@code @NotBlank}。
+ * <p>若按汉字个数限长，使用本模块默认的 Hibernate Validator 时可以这样写：</p>
+ * <pre>{@code
+ * @Chinese
+ * @org.hibernate.validator.constraints.CodePointLength(max = 2)
+ * String name;
+ * }</pre>
+ * “𠮷野”有两个码点，但 {@code String.length()} 为 3。
+ * 在同一字段上使用 {@code @Size(max = 2)} 会把这个值拒掉。
  */
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.TYPE_USE})
 @Retention(RetentionPolicy.RUNTIME)
