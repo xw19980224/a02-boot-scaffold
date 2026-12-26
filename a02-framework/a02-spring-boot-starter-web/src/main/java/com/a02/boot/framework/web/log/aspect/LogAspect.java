@@ -26,6 +26,7 @@ import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.Errors;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -180,6 +181,9 @@ public class LogAspect {
             String paramName = paramNames[i];
             if (excludeSet.contains(paramName) || EXCLUDE_PROPERTIES.contains(paramName)) {
                 paramMap.put(paramName, "******");
+            } else if (args[i] instanceof Errors errors) {
+                // BindingResult 持有表单和绑定器内部状态，只记录校验错误数。
+                paramMap.put(paramName, Map.of("errorCount", errors.getErrorCount()));
             } else {
                 paramMap.put(paramName, maskSensitiveFields(args[i]));
             }
