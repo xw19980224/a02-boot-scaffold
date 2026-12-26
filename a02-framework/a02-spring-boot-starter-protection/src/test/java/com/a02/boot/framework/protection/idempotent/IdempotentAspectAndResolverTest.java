@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +40,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -151,6 +153,40 @@ class IdempotentAspectAndResolverTest {
     }
 
     @Test
+    void multipartListRetriesUseStableKeysAndKeepFileOrder() throws Exception {
+        Method method = OrderServiceImpl.class.getMethod("uploadFiles", String.class, List.class);
+        MockMultipartFile a = new MockMultipartFile("files", "a.txt", "text/plain", new byte[]{1});
+        MockMultipartFile b = new MockMultipartFile("files", "b.txt", "text/plain", new byte[]{2});
+        String key = uploadKey(method, "ORD-1", List.of(a, b));
+
+        // 每次请求都会绑定全新的文件对象。
+        assertThat(uploadKey(method, "ORD-1", List.of(
+                new MockMultipartFile("files", "a.txt", "text/plain", new byte[]{1}),
+                new MockMultipartFile("files", "b.txt", "text/plain", new byte[]{2}))))
+                .isEqualTo(key);
+        assertThat(uploadKey(method, "ORD-1", List.of(b, a))).isNotEqualTo(key);
+        assertThat(uploadKey(method, "ORD-2", List.of(a, b))).isNotEqualTo(key);
+    }
+
+    @Test
+    void userParamReadsOnlyMetadataAndPreservesNullPositions() throws Exception {
+        Method method = OrderServiceImpl.class.getMethod("uploadUserFiles", String.class, List.class);
+        MockMultipartFile file = spy(new MockMultipartFile("files", "a.txt", "text/plain", new byte[]{1}));
+
+        String key = uploadKey(method, "ORD-1", Arrays.asList(null, file));
+        assertThat(key).contains(":u-1:").isNotEqualTo(uploadKey(method, "ORD-1", Arrays.asList(file, null)));
+        verify(file, never()).getBytes();
+        verify(file, never()).getInputStream();
+    }
+
+    private String uploadKey(Method method, String orderNo, List<MultipartFile> files) {
+        DefaultIdempotentKeyResolver resolver = new DefaultIdempotentKeyResolver(objectMapper, () -> "u-1");
+        JoinPoint jp = mockJoinPoint(new OrderServiceImpl(), method,
+                new String[]{"orderNo", "files"}, new Object[]{orderNo, files});
+        return resolver.resolve(jp, method.getAnnotation(Idempotent.class));
+    }
+
+    @Test
     void expressionStrategyEvaluatesSafelyAndRejectsNullOrUnsafeSpel() throws Exception {
         DefaultIdempotentKeyResolver resolver = new DefaultIdempotentKeyResolver(objectMapper, () -> "u-1");
         OrderServiceImpl target = new OrderServiceImpl();
@@ -255,6 +291,14 @@ class IdempotentAspectAndResolverTest {
                                           HttpServletResponse response,
                                           BindingResult bindingResult,
                                           MultipartFile file) {
+        }
+
+        @Idempotent(keyStrategy = KeyStrategy.PARAM)
+        public void uploadFiles(String orderNo, List<MultipartFile> files) {
+        }
+
+        @Idempotent(keyStrategy = KeyStrategy.USER_PARAM)
+        public void uploadUserFiles(String orderNo, List<MultipartFile> files) {
         }
 
         @Idempotent(keyStrategy = KeyStrategy.EXPRESSION, expression = "#req.orderNo")
