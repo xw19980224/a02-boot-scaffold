@@ -5,6 +5,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import lombok.NonNull;
 import org.slf4j.MDC;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -40,9 +41,20 @@ public class TraceIdFilter extends OncePerRequestFilter {
         MDC.put(TRACE_ID, traceId);
         response.setHeader(TRACE_ID_HEADER, traceId);
         try {
-            filterChain.doFilter(request, response);
+            filterChain.doFilter(request, preserveTraceIdOnReset(response, traceId));
         } finally {
             MDC.remove(TRACE_ID);
         }
+    }
+
+    private static HttpServletResponse preserveTraceIdOnReset(HttpServletResponse response, String traceId) {
+        return new HttpServletResponseWrapper(response) {
+            @Override
+            public void reset() {
+                // 导出文件时可能先清空响应再直接提交，不能等过滤链返回后才补写。
+                super.reset();
+                setHeader(TRACE_ID_HEADER, traceId);
+            }
+        };
     }
 }
