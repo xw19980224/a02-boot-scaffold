@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.context.NoSuchMessageException;
 
 import java.util.Arrays;
 
@@ -84,6 +85,15 @@ class XxlJobLogAspectTest {
         assertFalse(logged(Level.INFO, "任务完成"));
     }
 
+    @Test
+    void preservesTheJobFailureWhenItsMessageCannotBeResolved() {
+        target.error = new BatchException();
+        assertSame(target.error, assertThrows(BatchException.class, job::fail));
+        assertTrue(logged(Level.ERROR, "任务异常", "throwingJob",
+                BatchException.class.getName(), NoSuchMessageException.class.getName()));
+        assertFalse(logged(Level.INFO, "任务完成"));
+    }
+
     private boolean logged(Level level, String... parts) {
         return events.list.stream().anyMatch(event -> event.getLevel() == level &&
                 Arrays.stream(parts).allMatch(event.getFormattedMessage()::contains));
@@ -92,7 +102,7 @@ class XxlJobLogAspectTest {
     public static class SampleJob {
         private boolean timeout;
         private Object result = "ok";
-        private final IllegalStateException error = new IllegalStateException("job interrupted");
+        private IllegalStateException error = new IllegalStateException("job interrupted");
 
         @XxlJob("batchJob")
         public void report() {
@@ -111,6 +121,14 @@ class XxlJobLogAspectTest {
         @XxlJob("throwingJob")
         public void fail() {
             throw error;
+        }
+    }
+
+    private static class BatchException extends IllegalStateException {
+        @Override
+        public String getMessage() {
+            // 模拟异常按需解析国际化文案时找不到消息键。
+            throw new NoSuchMessageException("batch.failed");
         }
     }
 
