@@ -235,6 +235,24 @@ public class RedisUtils {
     }
 
     /**
+     * 仅当缓存对象仍等于预期值时原子删除，避免旧任务清掉新任务写入的值。
+     * <p>
+     * 比较的是 Redis 中的序列化字节。区分不同批次时，请使用每批唯一的标识。
+     *
+     * @param key 缓存键
+     * @param expectedValue 预期的当前值，编码方式须与写入时一致
+     * @param <T> 缓存值类型
+     * @return 删除成功返回 true；键不存在、值不匹配或任一参数为 null 时返回 false
+     */
+    public static <T> boolean deleteObjectIfEquals(final String key, final T expectedValue) {
+        if (key == null || expectedValue == null) {
+            return false;
+        }
+        RBucket<T> bucket = CLIENT.getBucket(key);
+        return bucket.compareAndSet(expectedValue, null);
+    }
+
+    /**
      * 删除集合对象
      *
      * @param collection 多个对象
