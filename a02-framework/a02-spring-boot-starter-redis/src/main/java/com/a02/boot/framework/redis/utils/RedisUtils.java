@@ -141,6 +141,25 @@ public class RedisUtils {
     }
 
     /**
+     * 原子替换同一类型的缓存对象，返回本次写入实际替换的旧值。
+     * 新值使用指定的有效期，不沿用旧值的剩余时间。
+     *
+     * @param key      缓存键
+     * @param value    非空的新值
+     * @param duration 新值的有效期，按毫秒计，至少 1 毫秒
+     * @param <T>      新旧缓存对象的类型
+     * @return 被替换的旧值，键不存在时返回 null
+     * @throws IllegalArgumentException 新值或有效期为空，或有效期不足 1 毫秒
+     */
+    public static <T> T getAndSetCacheObject(final String key, final T value, final Duration duration) {
+        if (value == null || duration == null || duration.toMillis() <= 0) {
+            throw new IllegalArgumentException("缓存值不能为空，有效期必须至少为 1 毫秒");
+        }
+        RBucket<T> bucket = CLIENT.getBucket(key);
+        return bucket.getAndSet(value, duration);
+    }
+
+    /**
      * 如果不存在则设置 并返回 true 如果存在则返回 false
      *
      * @param key   缓存的键值
