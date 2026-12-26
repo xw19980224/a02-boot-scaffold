@@ -25,6 +25,12 @@ public class DesensitizeSerializer extends JsonSerializer<String> implements Con
         this.desensitize = desensitize;
     }
 
+    /** 让 Jackson 的 NON_EMPTY 按原始字符串判空，不把空白字符当成空串。 */
+    @Override
+    public boolean isEmpty(SerializerProvider provider, String value) {
+        return value == null || value.isEmpty();
+    }
+
     @Override
     public void serialize(String value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
         if (value == null || desensitize == null) {
