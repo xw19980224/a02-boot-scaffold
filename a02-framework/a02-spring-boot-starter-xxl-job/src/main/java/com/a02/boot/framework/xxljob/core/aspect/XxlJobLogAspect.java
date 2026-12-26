@@ -86,7 +86,7 @@ public class XxlJobLogAspect {
             // 记录异常
             jobLog.setFlag(false);
             jobLog.setEndTime(LocalDateTime.now());
-            jobLog.setErrorMsg(ExceptionUtil.getMessage(e));
+            jobLog.setErrorMsg(formatError(e));
             long costTime = Duration.between(jobLog.getStartTime(), jobLog.getEndTime()).toMillis();
 
             log.error("[XxlJobLog] 任务异常 | traceId: {} | 任务名称: {} | 耗时: {}ms | 异常信息: {}",
@@ -100,6 +100,15 @@ public class XxlJobLogAspect {
             } else {
                 MDC.put(TRACE_ID, previousTraceId);
             }
+        }
+    }
+
+    private static String formatError(Throwable error) {
+        try {
+            return ExceptionUtil.getMessage(error);
+        } catch (RuntimeException failure) {
+            // 自定义异常的 getMessage() 也可能失败，不能让日志异常替换任务原异常。
+            return error.getClass().getName() + " [消息读取失败: " + failure.getClass().getName() + "]";
         }
     }
 
