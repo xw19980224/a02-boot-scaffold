@@ -14,7 +14,7 @@ public class EmailValidator implements ConstraintValidator<Email, String> {
      * 邮箱正则
      */
     private static final Pattern PATTERN = Pattern.compile(
-            "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+            "^[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
     );
 
     @Override
