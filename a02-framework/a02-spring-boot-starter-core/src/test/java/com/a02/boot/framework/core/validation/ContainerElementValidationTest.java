@@ -74,6 +74,20 @@ class ContainerElementValidationTest {
         assertTrue(VALIDATOR.validateValue(Request.class, "phone", "13800138000").isEmpty());
     }
 
+    @Test
+    void acceptsApostrophesOnlyInTheLocalPart() {
+        class Request {
+            @jakarta.validation.constraints.Email String demo;
+            List<@Email String> contacts;
+        }
+        String email = "o'neil+orders@example.org";
+        assertTrue(VALIDATOR.validateValue(Request.class, "demo", email).isEmpty());
+        var valid = Arrays.asList(email, "a.b@example.org", null, "");
+        assertTrue(VALIDATOR.validateValue(Request.class, "contacts", valid).isEmpty());
+        var invalid = List.of("a@o'neil.org", "o neil@example.org", "a@@example.org");
+        assertEquals(3, VALIDATOR.validateValue(Request.class, "contacts", invalid).size());
+    }
+
     private static Path.Node element(Set<? extends ConstraintViolation<?>> errors, Class<?> annotation) {
         assertEquals(1, errors.size());
         ConstraintViolation<?> error = errors.iterator().next();
