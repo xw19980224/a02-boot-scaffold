@@ -29,23 +29,30 @@
     <property name="LOG_PATH" value="${LOG_ROOT}/${APP_NAME}"/>
 
     <!-- 控制台格式：带颜色 -->
-    <property name="A02_CONSOLE_PATTERN"
+    <property name="CONSOLE_LOG_PATTERN"
               value="%clr(%d{yyyy-MM-dd HH:mm:ss.SSS}){faint} %clr(%5p) [%15.15thread] %clr([%X{traceId:-}]){magenta} %clr(%-40.40logger{39}){cyan} : %m%n%wEx"/>
 
     <!-- 文件格式：不能用 %clr，否则 ANSI 转义字符会被写进日志文件 -->
     <property name="A02_FILE_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%15.15thread] [%X{traceId:-}] %-40.40logger{39} : %m%n%wEx"/>
 
-    <!-- 输出到控制台 -->
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-            <level>debug</level>
-        </filter>
-        <encoder>
-            <pattern>${A02_CONSOLE_PATTERN}</pattern>
-            <charset>UTF-8</charset>
-        </encoder>
-    </appender>
+    <!-- 两种控制台格式保持原有的级别和字符集。 -->
+    <property name="CONSOLE_LOG_THRESHOLD" value="DEBUG"/>
+    <property name="CONSOLE_LOG_CHARSET" value="UTF-8"/>
+    <!-- defaults.xml 中未指定的格式为空串。加上方括号，避免 Logback 把空的 value 元素当作缺失。 -->
+    <property name="A02_CONSOLE_FORMAT" value="[${CONSOLE_LOG_STRUCTURED_FORMAT}]"/>
+    <condition class="ch.qos.logback.core.boolex.PropertyEqualityCondition">
+        <key>A02_CONSOLE_FORMAT</key>
+        <value>[]</value>
+    </condition>
+    <if>
+        <then>
+            <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+        </then>
+        <else>
+            <include resource="org/springframework/boot/logging/logback/structured-console-appender.xml"/>
+        </else>
+    </if>
 
     <!-- 全量日志文件，按天 + 大小滚动 -->
     <appender name="INFO_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
