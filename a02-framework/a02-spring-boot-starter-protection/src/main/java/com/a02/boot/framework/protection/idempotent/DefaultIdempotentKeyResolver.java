@@ -153,6 +153,12 @@ public class DefaultIdempotentKeyResolver implements IdempotentKeyResolver {
                     described.add(file != null ? describeMultipartFile(file) : null);
                 }
                 result.add(described);
+            } else if (arg instanceof List<?> files && !files.isEmpty()
+                    && files.stream().allMatch(item -> item == null || item instanceof MultipartFile)) {
+                // Spring MVC 也支持用 List<MultipartFile> 接收同名文件，沿用数组的元数据和顺序。
+                result.add(files.stream()
+                        .map(item -> item == null ? null : describeMultipartFile((MultipartFile) item))
+                        .toList());
             } else {
                 result.add(arg);
             }
