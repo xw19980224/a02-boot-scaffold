@@ -20,11 +20,11 @@ import java.time.format.DateTimeFormatter;
  * Gson 工具类
  * <p>
  * 提供统一的 JSON 序列化与反序列化能力，默认忽略 null 字段，
- * 并与项目 Jackson 配置保持一致的时间格式（yyyy-MM-dd HH:mm:ss）。
+ * 本地日期时间按秒读写（uuuu-MM-dd HH:mm:ss），保留零年和负年份。
  */
 public final class GsonUtil {
 
-    private static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd HH:mm:ss";
+    private static final String DEFAULT_DATE_FORMAT = "uuuu-MM-dd HH:mm:ss";
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern(DEFAULT_DATE_FORMAT);
 
     private static final Gson GSON = createGson(false);
