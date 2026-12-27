@@ -10,7 +10,11 @@ import com.a02.boot.framework.web.log.annotation.WebLog;
 import com.a02.boot.framework.web.log.aspect.LogAspect;
 import com.a02.boot.framework.web.log.entity.ApiLog;
 import com.a02.boot.framework.web.log.event.WebLogEvent;
+import com.fasterxml.jackson.annotation.JsonFilter;
+import com.fasterxml.jackson.annotation.JsonView;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ser.impl.SimpleBeanPropertyFilter;
+import com.fasterxml.jackson.databind.ser.impl.SimpleFilterProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +22,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.MappingJacksonValue;
+import org.springframework.mock.http.MockHttpOutputMessage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,12 +39,13 @@ class WebLogResponseTest {
     private final List<ApiLog> events = new ArrayList<>();
     private final Logger logger = (Logger) LoggerFactory.getLogger(LogAspect.class);
     private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    private final ObjectMapper mapper = new ObjectMapper();
     private Endpoint endpoint;
 
     @BeforeEach
     void setUp() {
         AspectJProxyFactory proxy = new AspectJProxyFactory(new Endpoint());
-        proxy.addAspect(new LogAspect(new ObjectMapper(),
+        proxy.addAspect(new LogAspect(mapper,
                 event -> events.add(((WebLogEvent) event).getApiLog())));
         endpoint = proxy.getProxy();
         logs.start();
@@ -86,6 +95,44 @@ class WebLogResponseTest {
             assertThat(event.getStatus()).isZero();
             assertThat(event.getErrorMsg()).isNull();
         });
+    }
+
+    @JsonFilter("columns")
+    record Product(String sku, int weight, @JsonView(Detail.class) int stock) {}
+
+    interface Detail {}
+    interface Summary {}
+
+    @Test
+    void logsTheSameColumnsAsTheMvcConverter() throws Exception {
+        MappingJacksonValue result = new MappingJacksonValue(new Product("A02", 300, 12));
+        result.setSerializationView(Summary.class);
+        result.setFilters(new SimpleFilterProvider().addFilter("columns",
+                SimpleBeanPropertyFilter.serializeAllExcept("weight")));
+
+        assertThat(endpoint.withBody(result)).isSameAs(result);
+        MockHttpOutputMessage output = new MockHttpOutputMessage();
+        new MappingJackson2HttpMessageConverter(mapper).write(result, MediaType.APPLICATION_JSON, output);
+        assertThat(output.getBodyAsString()).isEqualTo("{\"sku\":\"A02\"}");
+        assertThat(events).extracting(ApiLog::getResponse).containsExactly(output.getBodyAsString());
+    }
+
+    @Test
+    void wrappedConflictIsRecordedEvenWithBodyLoggingOff() {
+        MappingJacksonValue result = new MappingJacksonValue(ApiResponse.failed(409, "order-42"));
+        assertThat(endpoint.noBody(result)).isSameAs(result);
+        assertThat(events).singleElement().satisfies(event -> {
+            assertThat(event.getStatus()).isEqualTo(1);
+            assertThat(event.getErrorMsg()).isEqualTo("ApiResponse code=409");
+            assertThat(event.getResponse()).isEmpty();
+        });
+    }
+
+    @Test
+    void missingFilterDoesNotDropEventOrFallBackToObjectText() {
+        MappingJacksonValue result = new MappingJacksonValue(new Product("A02", 300, 12));
+        assertThat(endpoint.withBody(result)).isSameAs(result);
+        assertThat(events).extracting(ApiLog::getResponse).containsExactly("");
     }
 
     @Test

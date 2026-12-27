@@ -11,6 +11,7 @@ import com.a02.boot.framework.web.log.entity.ApiLog;
 import com.a02.boot.framework.web.log.event.WebLogEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.aspectj.lang.JoinPoint;
@@ -25,6 +26,7 @@ import org.slf4j.MDC;
 import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.converter.json.MappingJacksonValue;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -115,14 +117,17 @@ public class LogAspect {
                 apiLog.setRequest(formatParams(joinPoint, webLog.excludeParamNames()));
             }
 
+            MappingJacksonValue mapping = jsonResult instanceof MappingJacksonValue value ? value : null;
+            Object body = mapping == null ? jsonResult : mapping.getValue();
             if (webLog.isSaveResponseData() && jsonResult != null) {
-                apiLog.setResponse(truncate(maskSensitiveJson(toJson(jsonResult)), MAX_CONTENT_LENGTH));
+                String json = mapping == null ? toJson(body) : writeMappedBody(mapping, body);
+                apiLog.setResponse(truncate(maskSensitiveJson(json), MAX_CONTENT_LENGTH));
             }
 
             if (e != null) {
                 apiLog.setStatus(1);
                 apiLog.setErrorMsg(truncate(ExceptionUtil.getMessage(e), MAX_CONTENT_LENGTH));
-            } else if (jsonResult instanceof ApiResponse<?> result
+            } else if (body instanceof ApiResponse<?> result
                     && result.getCode() >= 400 && result.getCode() < 600) {
                 // ApiResponse 沿用 HTTP 码语义。只记业务码，避免把响应正文复制到错误字段。
                 apiLog.setStatus(1);
@@ -185,6 +190,24 @@ public class LogAspect {
             }
         }
         return toJson(paramMap);
+    }
+
+    // MVC 将视图和过滤器用于响应正文，不会将 MappingJacksonValue 本身写入响应。
+    private String writeMappedBody(MappingJacksonValue mapping, Object body) {
+        try {
+            ObjectWriter writer = objectMapper.writer();
+            if (mapping.getSerializationView() != null) {
+                writer = writer.withView(mapping.getSerializationView());
+            }
+            if (mapping.getFilters() != null) {
+                writer = writer.with(mapping.getFilters());
+            }
+            return writer.writeValueAsString(body);
+        } catch (JsonProcessingException | RuntimeException ex) {
+            // 无法按指定规则输出时，只省略正文，不能回退到未过滤的对象文本。
+            log.warn("[WebLog] 跳过动态响应正文记录: {}", ex.getClass().getSimpleName());
+            return "";
+        }
     }
 
     /**
