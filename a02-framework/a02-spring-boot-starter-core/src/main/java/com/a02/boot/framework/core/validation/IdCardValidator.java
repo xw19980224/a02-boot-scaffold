@@ -3,22 +3,10 @@ package com.a02.boot.framework.core.validation;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-import java.util.regex.Pattern;
-
 /**
  * 身份证号校验器
  */
 public class IdCardValidator implements ConstraintValidator<IdCard, String> {
-
-    /**
-     * 15位身份证正则
-     */
-    private static final Pattern PATTERN_15 = Pattern.compile("^[1-9]\\d{5}\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}$");
-
-    /**
-     * 18位身份证正则
-     */
-    private static final Pattern PATTERN_18 = Pattern.compile("^[1-9]\\d{5}(19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$");
 
     /**
      * 18位身份证校验码加权因子
@@ -36,31 +24,44 @@ public class IdCardValidator implements ConstraintValidator<IdCard, String> {
             return true;
         }
 
-        if (value.length() == 15) {
-            return PATTERN_15.matcher(value).matches();
+        int length = value.length();
+        if ((length != 15 && length != 18) || value.charAt(0) == '0') {
+            return false;
         }
 
-        if (value.length() == 18) {
-            if (!PATTERN_18.matcher(value).matches()) {
+        // 检查数字时同时计算 18 位号码的加权和。
+        boolean hasCheckCode = length == 18;
+        int digits = hasCheckCode ? 17 : 15;
+        int sum = 0;
+        for (int i = 0; i < digits; i++) {
+            int digit = value.charAt(i) - '0';
+            if (digit < 0 || digit > 9) {
                 return false;
             }
-            // 校验码验证
-            return validateCheckCode(value);
+            if (hasCheckCode) {
+                sum += digit * WEIGHT[i];
+            }
         }
 
-        return false;
+        if (hasCheckCode) {
+            int century = twoDigits(value, 6);
+            if (century != 19 && century != 20) {
+                return false;
+            }
+            char check = value.charAt(17);
+            if ((check == 'x' ? 'X' : check) != CHECK_CODE[sum % 11]) {
+                return false;
+            }
+        }
+
+        // 15 位用 yyMMdd，18 位用 yyyyMMdd。
+        int monthIndex = hasCheckCode ? 10 : 8;
+        int month = twoDigits(value, monthIndex);
+        int day = twoDigits(value, monthIndex + 2);
+        return month >= 1 && month <= 12 && day >= 1 && day <= 31;
     }
 
-    /**
-     * 验证18位身份证校验码
-     */
-    private boolean validateCheckCode(String idCard) {
-        int sum = 0;
-        for (int i = 0; i < 17; i++) {
-            sum += (idCard.charAt(i) - '0') * WEIGHT[i];
-        }
-        char expectedCheckCode = CHECK_CODE[sum % 11];
-        char actualCheckCode = Character.toUpperCase(idCard.charAt(17));
-        return expectedCheckCode == actualCheckCode;
+    private static int twoDigits(String value, int offset) {
+        return (value.charAt(offset) - '0') * 10 + (value.charAt(offset + 1) - '0');
     }
 }
