@@ -25,7 +25,9 @@ import org.slf4j.MDC;
 import org.slf4j.event.Level;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Component;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -127,6 +129,13 @@ public class LogAspect {
                 // ApiResponse 沿用 HTTP 码语义。只记业务码，避免把响应正文复制到错误字段。
                 apiLog.setStatus(1);
                 apiLog.setErrorMsg("ApiResponse code=" + result.getCode());
+            } else if (jsonResult instanceof ErrorResponse error) {
+                // MVC 在切面返回后才写入 HTTP 状态，此处只读状态码，不读取响应正文。
+                HttpStatusCode status = error.getStatusCode();
+                if (status.isError()) {
+                    apiLog.setStatus(1);
+                    apiLog.setErrorMsg("ErrorResponse status=" + status.value());
+                }
             }
 
             Long startedAt = START_TIME.get();
