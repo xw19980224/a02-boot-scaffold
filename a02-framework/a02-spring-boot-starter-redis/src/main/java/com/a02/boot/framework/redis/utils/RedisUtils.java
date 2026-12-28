@@ -215,11 +215,19 @@ public class RedisUtils {
      * 获得key剩余存活时间
      *
      * @param key 缓存键值
-     * @return 剩余存活时间
+     * @return 剩余毫秒数（含 0），-1 表示没有过期时间，-2 表示键不存在
      */
     public static <T> long getTimeToLive(final String key) {
         RBucket<T> rBucket = CLIENT.getBucket(key);
         return rBucket.remainTimeToLive();
+    }
+
+    /**
+     * 一次查询区分键不存在、无过期时间和有剩余期限三种状态。
+     * 结果只反映查询瞬间，不能保证下一次读写时键仍存在。
+     */
+    public static CacheTtl getCacheTtl(String key) {
+        return new CacheTtl(getTimeToLive(key));
     }
 
     /**
