@@ -41,4 +41,51 @@ class ShippingQuoteControllerTest {
                 .andExpect(jsonPath("$.code").value(400))
                 .andExpect(jsonPath("$.data.feeFen").doesNotExist());
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"weightKg\":1,\"weightKg\":3}",
+            "{\"weightKg\":3,\"weightKg\":1}",
+            "{\"weightKg\":1,\"weightKg\":1}",
+            "{\"weightKg\":1,\"weight\\u004bg\":3}",
+            "{\"extra\":{\"a\":1},\"weightKg\":1,\"weightKg\":3}"
+    })
+    void rejectsDuplicateWeightFieldWithClearError(String body) throws Exception {
+        mockMvc.perform(post("/demo/shipping/quote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("weightKg 字段重复，请只提供一个重量"))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"weightKg\":1,\"note\":\"x\"}",
+            "{\"weightKg\":1,\"extra\":{\"weightKg\":3}}",
+            "{\"weightKg\":1,\"extra\":{\"weightKg\":2,\"weightKg\":3}}",
+            "{\"weightKg\":1,\"note\":\"\\\"weightKg\\\":3\"}",
+            "{\"weightKg\":1}{\"weightKg\":3}"
+    })
+    void keepsQuotingWhenWeightFieldIsNotDuplicatedOnTheRootObject(String body) throws Exception {
+        mockMvc.perform(post("/demo/shipping/quote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.billableKg").value(1))
+                .andExpect(jsonPath("$.data.feeFen").value(800));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"weightKg\":", ""})
+    void keepsRejectingUnreadableBody(String body) throws Exception {
+        mockMvc.perform(post("/demo/shipping/quote")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message").value("请求参数错误"));
+    }
 }
