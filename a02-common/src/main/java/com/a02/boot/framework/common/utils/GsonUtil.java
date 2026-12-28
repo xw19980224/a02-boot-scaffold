@@ -87,12 +87,28 @@ public final class GsonUtil {
 
     private static final class LocalDateTimeTypeAdapter implements JsonSerializer<LocalDateTime>, JsonDeserializer<LocalDateTime> {
 
+        // 两位数文本仅在类初始化时创建，时间字段共用，避免逐字段临时对象。
+        private static final String[] PAIRS = new String[100];
+
+        static {
+            for (int i = 0; i < PAIRS.length; i++) {
+                PAIRS[i] = i < 10 ? "0" + i : Integer.toString(i);
+            }
+        }
+
         @Override
         public JsonElement serialize(LocalDateTime src, Type typeOfSrc, JsonSerializationContext context) {
             if (src == null) {
                 return JsonNull.INSTANCE;
             }
-            return new JsonPrimitive(DATE_TIME_FORMATTER.format(src));
+            int year = src.getYear();
+            if (year < 1 || year > 9999) {
+                // 零年、负年份及五位以上年份仍交给原格式器处理。
+                return new JsonPrimitive(DATE_TIME_FORMATTER.format(src));
+            }
+            return new JsonPrimitive(PAIRS[year / 100] + PAIRS[year % 100]
+                    + "-" + PAIRS[src.getMonthValue()] + "-" + PAIRS[src.getDayOfMonth()]
+                    + " " + PAIRS[src.getHour()] + ":" + PAIRS[src.getMinute()] + ":" + PAIRS[src.getSecond()]);
         }
 
         @Override
