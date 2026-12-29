@@ -103,6 +103,12 @@ public class SpringDocProperties {
          * 扫描包路径
          */
         private List<String> packagesToScan = new ArrayList<>();
+
+        /**
+         * 按接口声明的响应媒体类型分组，如 text/csv。留空不限制。
+         * SpringDoc 2.8.8 按完整的 produces 集合匹配，多个值需同时匹配。
+         */
+        private List<String> producesToMatch = new ArrayList<>();
     }
 
     @Data
