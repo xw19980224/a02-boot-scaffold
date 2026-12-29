@@ -103,6 +103,25 @@ public class RedisUtils {
     }
 
     /**
+     * 按页回填多个独立键，覆盖已有值并清除旧 TTL。不要用于需要过期时间的数据。
+     * 单机使用 MSET，集群按槽写入，不保证跨槽原子性。
+     *
+     * @param values 键与对象的对应关系，空集合或 null 无操作
+     * @throws IllegalArgumentException 存在 null 键或值
+     */
+    public static void setCacheObjects(final Map<String, ?> values) {
+        if (values == null || values.isEmpty()) {
+            return;
+        }
+        values.forEach((key, value) -> {
+            if (key == null || value == null) {
+                throw new IllegalArgumentException("缓存键和值不能为 null");
+            }
+        });
+        CLIENT.getBuckets().set(values);
+    }
+
+    /**
      * 缓存基本的对象，保留当前对象 TTL 有效期
      *
      * @param key       缓存的键值
