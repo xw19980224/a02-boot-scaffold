@@ -3,12 +3,15 @@ package com.a02.boot.framework.redis.config;
 import cn.hutool.core.util.ObjectUtil;
 import com.a02.boot.framework.redis.config.properties.RedissonProperties;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
+import com.fasterxml.jackson.datatype.jsr310.deser.InstantDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +25,8 @@ import org.springframework.boot.context.properties.PropertyMapper;
 import org.springframework.context.annotation.Bean;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.TimeZone;
 
@@ -45,9 +50,18 @@ public class RedisAutoConfiguration {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
             simpleModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(formatter));
             simpleModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(formatter));
+            // ISO 字符串保留原偏移及地区时区，读回时也不要换算成缓存节点的默认时区。
+            simpleModule.addSerializer(OffsetDateTime.class, ToStringSerializer.instance);
+            simpleModule.addDeserializer(OffsetDateTime.class, InstantDeserializer.OFFSET_DATE_TIME);
+            simpleModule.addSerializer(ZonedDateTime.class, ToStringSerializer.instance);
+            simpleModule.addDeserializer(ZonedDateTime.class, InstantDeserializer.ZONED_DATE_TIME);
+            var keepZone = JsonFormat.Value.empty()
+                    .withoutFeature(JsonFormat.Feature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
 
             JsonMapper jsonMapper = JsonMapper.builder()
                     .addModule(simpleModule)
+                    .withConfigOverride(OffsetDateTime.class, c -> c.setFormat(keepZone))
+                    .withConfigOverride(ZonedDateTime.class, c -> c.setFormat(keepZone))
                     .defaultTimeZone(TimeZone.getDefault())
                     .visibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY)
                     .activateDefaultTyping(
