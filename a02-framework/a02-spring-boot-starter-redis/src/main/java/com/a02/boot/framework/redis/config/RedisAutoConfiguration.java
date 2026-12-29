@@ -53,6 +53,8 @@ public class RedisAutoConfiguration {
                     .activateDefaultTyping(
                             BasicPolymorphicTypeValidator.builder()
                                     .allowIfSubType("com.a02.boot.")
+                                    // 泛型字段中的二进制值带有 [B 类型标识，只允许一维原始字节数组。
+                                    .allowIfSubType(byte[].class)
                                     .allowIfSubType("java.util.")
                                     .allowIfSubType("java.time.")
                                     .build(),
