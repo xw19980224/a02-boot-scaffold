@@ -5,6 +5,7 @@ import com.a02.boot.framework.common.enums.ResponseEnum;
 import com.a02.boot.framework.core.exception.BizException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.task.TaskRejectedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.BindException;
@@ -57,6 +58,14 @@ public class GlobalExceptionHandler {
         return ApiResponse.failed(ex.getCode(), ex.getMessage());
     }
 
+    /**
+     * Spring 执行器拒绝接收任务时，返回服务不可用。
+     */
+    @ExceptionHandler(TaskRejectedException.class)
+    public ApiResponse<Void> handleTaskRejectedException(TaskRejectedException ex) {
+        log.warn("任务提交被拒绝: {}", ex.getMessage());
+        return ApiResponse.failed(ResponseEnum.SERVICE_UNAVAILABLE);
+    }
 
     /**
      * 处理运行时异常
