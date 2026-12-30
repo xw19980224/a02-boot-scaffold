@@ -5,10 +5,17 @@ import com.a02.boot.framework.redis.config.properties.RedissonProperties;
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.deser.std.StdScalarDeserializer;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import lombok.extern.slf4j.Slf4j;
@@ -21,9 +28,14 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.context.properties.PropertyMapper;
 import org.springframework.context.annotation.Bean;
 
+import java.io.IOException;
+import java.time.DateTimeException;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.TimeZone;
+import java.util.function.Function;
 
 /**
  * Redis 自动配置（基于 Spring Data Redis）
@@ -32,6 +44,38 @@ import java.util.TimeZone;
 @AutoConfiguration
 @EnableConfigurationProperties(RedissonProperties.class)
 public class RedisAutoConfiguration {
+
+    private static <T> void addIsoTime(SimpleModule module, Class<T> type, Function<String, T> parse) {
+        module.addSerializer(type, new ToStringSerializer(type) {
+            @Override
+            public void serialize(Object value, JsonGenerator gen, SerializerProvider provider) throws IOException {
+                // 直接缓存的时间是 final 类型，NON_FINAL 不会写入类型。仅根值需要补上 Object 的类型信息。
+                if (gen.getOutputContext().inRoot()) {
+                    var ids = provider.findTypeSerializer(provider.constructType(Object.class));
+                    if (ids != null) {
+                        ToStringSerializer.instance.serializeWithType(value, gen, provider, ids);
+                        return;
+                    }
+                }
+                super.serialize(value, gen, provider);
+            }
+        });
+        module.addDeserializer(type, new StdScalarDeserializer<T>(type) {
+            @Override
+            public T deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+                // 读写都使用 ISO，避免字段上的展示格式丢弃纳秒、偏移或地区时区。
+                if (!parser.hasToken(JsonToken.VALUE_STRING)) {
+                    return type.cast(context.handleUnexpectedToken(type, parser));
+                }
+                String text = parser.getText();
+                try {
+                    return parse.apply(text);
+                } catch (DateTimeException ex) {
+                    throw context.weirdStringException(text, type, "Expected ISO date-time with offset");
+                }
+            }
+        });
+    }
 
     /**
      * 自定义 Redisson 序列化、线程与连接模式配置。
@@ -45,6 +89,8 @@ public class RedisAutoConfiguration {
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
             simpleModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(formatter));
             simpleModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(formatter));
+            addIsoTime(simpleModule, OffsetDateTime.class, OffsetDateTime::parse);
+            addIsoTime(simpleModule, ZonedDateTime.class, ZonedDateTime::parse);
 
             JsonMapper jsonMapper = JsonMapper.builder()
                     .addModule(simpleModule)
