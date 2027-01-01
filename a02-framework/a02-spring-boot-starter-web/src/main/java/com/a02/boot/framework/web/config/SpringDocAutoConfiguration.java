@@ -137,6 +137,10 @@ public class SpringDocAutoConfiguration {
                         builder.packagesToScan(group.getPackagesToScan().toArray(new String[0]));
                     }
 
+                    if (!group.getHeadersToMatch().isEmpty()) {
+                        builder.headersToMatch(group.getHeadersToMatch().toArray(new String[0]));
+                    }
+
                     customizers.orderedStream().forEach(c -> c.customize(builder));
                     return builder.build();
                 })
