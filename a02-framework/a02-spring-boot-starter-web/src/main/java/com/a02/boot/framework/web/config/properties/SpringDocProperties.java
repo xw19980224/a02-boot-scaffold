@@ -103,6 +103,12 @@ public class SpringDocProperties {
          * 扫描包路径
          */
         private List<String> packagesToScan = new ArrayList<>();
+
+        /**
+         * 匹配控制器映射声明的整组请求头条件，例如 {@code X-Api-Version=1}。
+         * 留空时不按请求头筛选文档。
+         */
+        private List<String> headersToMatch = new ArrayList<>();
     }
 
     @Data
