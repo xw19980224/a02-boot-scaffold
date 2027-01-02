@@ -83,6 +83,26 @@ Swagger：<http://localhost:8083/swagger-ui.html>
 mvn -B -ntp clean verify
 ```
 
+## 按控制器包划分接口文档
+
+当报表和运维接口共用 `/api/**` 前缀时，可以让报表文档排除运维包，同时让完整文档保留两类接口：
+
+```yaml
+a02:
+  web:
+    springdoc:
+      groups:
+        - name: reports
+          paths-to-match: ["/api/**"]
+          packages-to-scan: [com.example]
+          packages-to-exclude: [com.example.ops]
+        - name: all
+          paths-to-match: ["/api/**"]
+```
+
+`/v3/api-docs/reports` 会排除 `com.example.ops` 及其子包中的控制器，`/v3/api-docs/all` 仍会列出它们。
+此配置只影响文档，不改变接口路由和访问权限。若同时设置了非空的全局 `springdoc.packages-to-exclude`，SpringDoc 2.8.8 优先使用全局列表。
+
 ## License
 
 [MIT](LICENSE) © 2026 a02-boot contributors
