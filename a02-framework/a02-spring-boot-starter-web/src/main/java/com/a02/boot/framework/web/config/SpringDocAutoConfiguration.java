@@ -136,6 +136,9 @@ public class SpringDocAutoConfiguration {
                     if (!group.getPackagesToScan().isEmpty()) {
                         builder.packagesToScan(group.getPackagesToScan().toArray(new String[0]));
                     }
+                    if (!group.getPackagesToExclude().isEmpty()) {
+                        builder.packagesToExclude(group.getPackagesToExclude().toArray(new String[0]));
+                    }
 
                     customizers.orderedStream().forEach(c -> c.customize(builder));
                     return builder.build();

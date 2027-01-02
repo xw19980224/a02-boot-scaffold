@@ -103,6 +103,11 @@ public class SpringDocProperties {
          * 扫描包路径
          */
         private List<String> packagesToScan = new ArrayList<>();
+
+        /**
+         * 当前文档分组排除的控制器包及其子包，不影响接口的实际访问。
+         */
+        private List<String> packagesToExclude = new ArrayList<>();
     }
 
     @Data
